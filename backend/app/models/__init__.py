@@ -16,6 +16,7 @@ from app.models.shipment import (
     ShipmentStatus,
 )
 from app.models.delivery import DeliveryProof, ProofMethod
+from app.models.tracking import TripEvent, TripEventKind, VehicleLocation
 from app.models.audit import (
     AuditLog,
     AuditAction,
@@ -38,6 +39,9 @@ __all__ = [
     "ShipmentStatus",
     "DeliveryProof",
     "ProofMethod",
+    "TripEvent",
+    "TripEventKind",
+    "VehicleLocation",
     "AuditLog",
     "AuditAction",
 ]

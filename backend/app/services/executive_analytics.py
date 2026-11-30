@@ -22,6 +22,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional, Sequence
 
 from app.services.analytics.history import NETWORK, simulated_history
+from app.services.analytics.recorded_history import choose_history
 from app.services.analytics.metrics import (
     DEFAULT_DRIVER_COST_PER_HOUR,
     DEFAULT_FUEL_PRICE_PER_L,
@@ -112,9 +113,11 @@ def by_priority(trips: Sequence[TripRecord], priority: Optional[str]) -> List[Tr
 
 
 def period_trips(period: Period, hub: Optional[str] = None, vehicle_type: Optional[str] = None,
-                 driver: Optional[str] = None, priority: Optional[str] = None) -> List[TripRecord]:
-    trips = filter_trips(simulated_history(period.days, period.date_to), hub=hub, vehicle_type=vehicle_type, driver=driver)
-    return by_priority(trips, priority)
+                 driver: Optional[str] = None, priority: Optional[str] = None, db=None, source: str = "simulated") -> List[TripRecord]:
+    # Track A: recorded driver-app trips when the period has them (choose_history), otherwise the simulation.
+    trips = (choose_history(db, period.days, period.date_to, source).trips if db is not None
+             else simulated_history(period.days, period.date_to))
+    return by_priority(filter_trips(trips, hub=hub, vehicle_type=vehicle_type, driver=driver), priority)
 
 
 def delivery_density(trips: Sequence[TripRecord], cell_deg: float = DENSITY_CELL_DEG) -> Dict:
@@ -239,13 +242,16 @@ def filter_options() -> Dict[str, List[str]]:
 
 
 def executive_report(period: Period, hub: Optional[str] = None, vehicle_type: Optional[str] = None,
-                     driver: Optional[str] = None, priority: Optional[str] = None) -> Dict:
+                     driver: Optional[str] = None, priority: Optional[str] = None, db=None) -> Dict:
     f = Filters(hub, vehicle_type, driver, priority)
-    current = period_trips(period, **f.as_dict())
+    # Both periods use the same kind of data, decided by the current period, so the comparison is like for like.
+    choice = choose_history(db, period.days, period.date_to) if db is not None else None
+    kind = choice.kind if choice else "simulated"
+    current = period_trips(period, **f.as_dict(), db=db, source=kind)
     prev_period = period.previous()
-    previous = period_trips(prev_period, **f.as_dict())
+    previous = period_trips(prev_period, **f.as_dict(), db=db, source=kind)
     return {
-        "source": SOURCE,
+        "source": choice.label if choice else SOURCE,
         "period": {"date_from": period.date_from.isoformat(), "date_to": period.date_to.isoformat(), "days": period.days},
         "previous_period": {"date_from": prev_period.date_from.isoformat(), "date_to": prev_period.date_to.isoformat(), "days": prev_period.days},
         "filters": f.as_dict(),
