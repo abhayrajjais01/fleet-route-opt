@@ -39,7 +39,7 @@ def default_buckets(api: str, auth_per_min: int, ai_per_min: int, export_per_min
                                                f"{api}/auth/forgot-password", f"{api}/auth/change-password")),
         Bucket("ai", ai_per_min, prefixes=(f"{api}/copilot/query", f"{api}/copilot/proposals", f"{api}/copilot/guardrails",
                                            f"{api}/routes/disruption", f"{api}/rag/search", f"{api}/rag/benchmark")),
-        Bucket("export", export_per_min, suffixes=(".csv", ".pdf")),
+        Bucket("export", export_per_min, suffixes=(".csv", ".pdf", ".xlsx")),
         Bucket("default", default_per_min, prefixes=(api,)),
     ]
 

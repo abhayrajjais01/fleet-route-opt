@@ -57,6 +57,8 @@ export default function ReportsSection({ authToken }: { authToken: string | null
           <Select id="rep-hub" label="All hubs" value={filters.hub} options={data?.options.hubs ?? []} onChange={v => set({ hub: v })} />
           <Select id="rep-type" label="All vehicle types" value={filters.vehicle_type} options={data?.options.vehicle_types ?? []} onChange={v => set({ vehicle_type: v })} format={v => v.replace('_', ' ').toLowerCase()} />
           <Select id="rep-driver" label="All drivers" value={filters.driver} options={data?.options.drivers ?? []} onChange={v => set({ driver: v })} />
+          <Select id="rep-source" label="Best available data" value={filters.source} options={['recorded', 'simulated']}
+            onChange={v => set({ source: v as ReportFilters['source'] })} format={v => (v === 'recorded' ? 'Recorded trips only' : 'Simulated history')} />
           <div className="flex-1" />
           <button onClick={() => exportFile('csv')} disabled={!data || !!exporting} className="px-3 py-1.5 rounded-lg bg-white ring-1 ring-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">{exporting === 'csv' ? 'Exporting…' : 'Export CSV'}</button>
           <button onClick={() => exportFile('xlsx')} disabled={!data || !!exporting} className="px-3 py-1.5 rounded-lg bg-white ring-1 ring-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">{exporting === 'xlsx' ? 'Exporting…' : 'Export Excel'}</button>
@@ -68,7 +70,12 @@ export default function ReportsSection({ authToken }: { authToken: string | null
 
         {data && (
           <>
-            <p className="text-xs text-slate-500">{data.source} · {data.kpis.trips} trips, {data.kpis.stops} deliveries. Costs assume fuel ₹{data.assumptions.fuel_price_per_l}/L and driver ₹{data.assumptions.driver_cost_per_hour}/h.</p>
+            <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span className={`px-1.5 py-0.5 rounded font-semibold ${data.source_kind === 'recorded' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+                {data.source_kind === 'recorded' ? 'Real trips' : 'Simulated'}
+              </span>
+              <span>{data.source} · {data.kpis.trips} trips, {data.kpis.stops} deliveries. Costs assume fuel ₹{data.assumptions.fuel_price_per_l}/L and driver ₹{data.assumptions.driver_cost_per_hour}/h.</span>
+            </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {KPI_TILES.map(t => (
                 <div key={t.key} className="rounded-xl bg-white ring-1 ring-slate-200 px-4 py-3" title={data.definitions[t.def]}>
