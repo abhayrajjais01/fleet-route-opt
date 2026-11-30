@@ -14,6 +14,7 @@ import TrackingMap, { type MapInsets, STOP_COLOR } from './TrackingMap'
 import { FsmProgressBar } from './FsmProgressBar'
 import SlaAlerts, { type FixKind } from './SlaAlerts'
 import { downloadFile } from '../../lib/download'
+import { trackingApi, type LivePosition } from '../../lib/trackingApi'
 import { arriveAtStop, deliverShipment, failDelivery, reportDelay as apiReportDelay, type TransitFailureReason, departShipment, deliveryProof } from '../../lib/transitApi'
 import { proofMethod, proofTime, saveError } from '../../lib/shipmentsApi'
 import ProofFields, { emptyProof, proofOf, type ProofDraft } from '../delivery/ProofOfDelivery'
@@ -180,7 +181,22 @@ export default function LiveTrackingSection({
   const myTrip = views.find(v => v.plan.driver?.id === driverId) ?? null
 
   // Drivers see only their vehicle; dispatchers see every dispatched vehicle.
-  const visible = isDriver ? (myTrip ? [myTrip] : []) : views
+  // Live GPS: dispatchers see a truck at its real position when its driver app has shared a fresh one (checked every
+  // 15 s); every other truck stays on the simulated plan. The badge on each truck says which it is.
+  const [gps, setGps] = useState<Record<number, LivePosition>>({})
+  useEffect(() => {
+    if (isDriver || !active || !authToken) return
+    let stop = false
+    const poll = () => trackingApi.live(authToken).then(list => { if (!stop) setGps(Object.fromEntries(list.map(p => [p.vehicle_id, p]))) }).catch(() => { /* keep the last positions */ })
+    poll()
+    const id = setInterval(poll, 15000)
+    return () => { stop = true; clearInterval(id) }
+  }, [isDriver, active, authToken])
+  const withGps = views.map(v => {
+    const p = gps[v.plan.vehicle.id]
+    return p ? { ...v, position: [p.latitude, p.longitude] as LatLng, speedKmh: p.speed_kmh ?? v.speedKmh, gps: { ageS: p.age_s, accuracyM: p.accuracy_m, speedKmh: p.speed_kmh } } : v
+  })
+  const visible = isDriver ? (myTrip ? [myTrip] : []) : withGps
   const selected = visible.find(v => v.plan.id === (isDriver ? myTrip?.plan.id : selectedId)) ?? null
 
   function updateEvents(trip: TripView, fn: (e: TripEvents) => TripEvents) {
@@ -413,7 +429,7 @@ export default function LiveTrackingSection({
                 )}
               </div>
             ) : (
-              views.map(v => {
+              withGps.map(v => {
                 const isSelected = selected?.plan.id === v.plan.id
                 const pct = v.kmTotal ? Math.min(100, Math.round((v.kmDone / v.kmTotal) * 100)) : 0
                 return (
@@ -429,6 +445,10 @@ export default function LiveTrackingSection({
                       <span className="font-mono text-xs font-semibold text-slate-900">{v.plan.vehicle.plate_number}</span>
                       <span className="text-xs text-slate-400">·</span>
                       <span className="text-xs text-slate-600 truncate flex-1">{v.plan.driver?.full_name ?? 'Unassigned'}</span>
+                      {v.gps && (
+                        <span title={`Real position from the driver's phone${v.gps.accuracyM ? `, accurate to ${Math.round(v.gps.accuracyM)} m` : ''}`}
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Live GPS · {v.gps.ageS < 60 ? `${v.gps.ageS}s` : `${Math.round(v.gps.ageS / 60)}m`} ago</span>
+                      )}
                       <span className="text-[10px] font-medium px-1.5 py-0.5 rounded" style={{ color: TRIP_STATE[v.state].color, background: `${TRIP_STATE[v.state].color}15` }}>
                         {TRIP_STATE[v.state].label}
                       </span>

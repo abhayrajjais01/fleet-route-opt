@@ -48,14 +48,14 @@ class ReportQuery:
     driver: Optional[str] = Query(None, max_length=120, description="Driver full name, e.g. Rajesh Kumar")
     priority: Optional[str] = Query(None, max_length=20, description="EXPRESS, HIGH, STANDARD or LOW")
 
-    def build(self) -> Dict:
+    def build(self, db: Optional[Session] = None) -> Dict:
         if self.priority and self.priority not in PRIORITIES:
             raise HTTPException(status_code=422, detail=f"priority must be one of: {', '.join(PRIORITIES)}")
         try:
             period = resolve_period(self.date_from, self.date_to)
         except InvalidRange as err:
             raise HTTPException(status_code=422, detail=str(err))
-        return executive_report(period, **self.filters().as_dict())
+        return executive_report(period, **self.filters().as_dict(), db=db)
 
     def filters(self) -> Filters:
         return Filters(self.hub or None, self.vehicle_type or None, self.driver or None, self.priority or None)
@@ -67,18 +67,19 @@ def executive_dashboard(
     db: Session = Depends(get_db),
     current_user: User = Depends(EXECUTIVES),
 ) -> ExecutiveDashboardResponse:
-    return ExecutiveDashboardResponse(**q.build(), live=live_snapshot(db))
+    return ExecutiveDashboardResponse(**q.build(db), live=live_snapshot(db))
 
 
 @router.get("/executive/export.csv", summary="One dashboard view as CSV", response_class=Response)
 def executive_csv(
     section: str = Query("kpis", description=f"One of: {', '.join(SECTIONS)}"),
     q: ReportQuery = Depends(),
+    db: Session = Depends(get_db),
     current_user: User = Depends(EXECUTIVES),
 ) -> Response:
     if section not in SECTIONS:
         raise HTTPException(status_code=422, detail=f"section must be one of: {', '.join(SECTIONS)}")
-    report = q.build()
+    report = q.build(db)
     return Response(content=section_csv(report, section), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{export_filename(report, section, "csv")}"'})
 
@@ -86,8 +87,9 @@ def executive_csv(
 @router.get("/executive/summary.pdf", summary="Printable executive KPI summary", response_class=Response)
 def executive_pdf(
     q: ReportQuery = Depends(),
+    db: Session = Depends(get_db),
     current_user: User = Depends(EXECUTIVES),
 ) -> Response:
-    report = q.build()
+    report = q.build(db)
     return Response(content=summary_pdf(report, q.filters().label()), media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{export_filename(report, "summary", "pdf")}"'})

@@ -25,6 +25,8 @@ from app.schemas.transit import (
 from app.models.delivery import ProofMethod
 from app.services import delivery_proof
 from app.services.audit_service import record_audit_event
+from app.services import trip_log
+from app.models.tracking import TripEventKind
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -198,6 +200,8 @@ class TransitFSMService:
         if driver and driver.status == DriverStatus.ON_DUTY:
             driver.status = DriverStatus.ON_TRIP
 
+        trip_log.record(db, shipment, TripEventKind.DEPART, note=notes)   # Track A: real trip timings
+
         detail_msg = f"Dispatched for delivery (IN_TRANSIT) with vehicle {assigned_veh.plate_number}"
         if notes:
             detail_msg += f". Notes: {notes}"
@@ -254,6 +258,8 @@ class TransitFSMService:
 
         old_status = shipment.status
         shipment.status = target_status
+
+        trip_log.record(db, shipment, TripEventKind.ARRIVE, latitude=latitude, longitude=longitude, note=notes)
 
         gps_info = f" (GPS: {latitude:.4f}, {longitude:.4f})" if latitude and longitude else ""
         detail_msg = f"Driver checked in as ARRIVED at consignee address '{shipment.destination_address}'{gps_info}"
@@ -325,6 +331,7 @@ class TransitFSMService:
         old_status = shipment.status
         shipment.status = target_status
         delivery_proof.record(db, shipment, method, recipient_name, signature, actor)
+        trip_log.record(db, shipment, TripEventKind.DELIVER, note=method.value)
 
         how = "delivery code verified" if method == ProofMethod.DELIVERY_CODE else "signature captured"
         detail_msg = f"Delivery completed to recipient '{recipient_name}' ({how})"
@@ -395,6 +402,8 @@ class TransitFSMService:
         old_status = shipment.status
         shipment.status = target_status
 
+        trip_log.record(db, shipment, TripEventKind.FAIL, note=reason_code.value)
+
         detail_msg = f"Delivery attempt failed [{reason_code.value}]: {notes}"
 
         record_audit_event(
@@ -453,6 +462,7 @@ class TransitFSMService:
         old_status = shipment.status
         prev_vehicle = shipment.assigned_vehicle_id
 
+        trip_log.record(db, shipment, TripEventKind.REDISPATCH, note=notes)
         shipment.status = target_status
         shipment.assigned_vehicle_id = None
         shipment.route_sequence = None
@@ -512,6 +522,8 @@ class TransitFSMService:
                 detail=f"Cannot report transit delay on shipment with status '{shipment.status.value}'.",
             )
         ensure_driver_may_act(db, actor, shipment)
+
+        trip_log.record(db, shipment, TripEventKind.DELAY, minutes=delay_minutes, note=reason)
 
         detail_msg = f"Reported transit delay of +{delay_minutes} mins: {reason}"
 

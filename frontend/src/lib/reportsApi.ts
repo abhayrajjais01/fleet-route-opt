@@ -8,9 +8,9 @@ export interface Kpis {
   energy_cost?: number; driver_cost?: number; overtime_hours?: number; overtime_cost?: number
   co2_kg?: number; co2_kg_per_100km?: number; saving_vs_separate?: number; co2_saved_kg?: number
 }
-export interface ReportFilters { days: number; hub?: string; vehicle_type?: string; driver?: string }
+export interface ReportFilters { days: number; hub?: string; vehicle_type?: string; driver?: string; source?: 'recorded' | 'simulated' }
 export interface MetricsResponse {
-  source: string; filters: ReportFilters; assumptions: Record<string, number>; definitions: Record<string, string>
+  source: string; source_kind?: 'recorded' | 'simulated'; filters: ReportFilters; assumptions: Record<string, number>; definitions: Record<string, string>
   kpis: Kpis; by_hub: Record<string, Kpis>; by_vehicle_type: Record<string, Kpis>; by_driver: Record<string, Kpis>
   daily: (Kpis & { date: string })[]; options: { hubs: string[]; vehicle_types: string[]; drivers: string[] }
 }
@@ -20,6 +20,7 @@ export function reportQuery(f: ReportFilters): string {
   if (f.hub) q.set('hub', f.hub)
   if (f.vehicle_type) q.set('vehicle_type', f.vehicle_type)
   if (f.driver) q.set('driver', f.driver)
+  if (f.source) q.set('source', f.source)
   return q.toString()
 }
 
