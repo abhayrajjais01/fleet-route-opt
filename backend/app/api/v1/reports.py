@@ -21,6 +21,9 @@ from pydantic import BaseModel
 
 from app.services.analytics.exports import stops_csv, stops_xlsx, summary_pdf
 from app.services.analytics.history import history
+from app.services.analytics.recorded_history import HistoryChoice, choose_history
+from app.core.database import get_db
+from sqlalchemy.orm import Session
 from app.services.analytics.metrics import (
     DEFAULT_DRIVER_COST_PER_HOUR,
     DEFAULT_FUEL_PRICE_PER_L,
@@ -57,6 +60,7 @@ class Filters(BaseModel):
 
 class MetricsResponse(BaseModel):
     source: str
+    source_kind: str = "simulated"   # "recorded" (driver-app trips) or "simulated"
     filters: Filters
     assumptions: Dict[str, float]
     definitions: Dict[str, str]
@@ -68,8 +72,12 @@ class MetricsResponse(BaseModel):
     options: Dict[str, List[str]]
 
 
-def _trips(days: int, hub: Optional[str], vehicle_type: Optional[str], driver: Optional[str]) -> List[TripRecord]:
-    return filter_trips(history(days), hub=hub, vehicle_type=vehicle_type, driver=driver)
+def _choice(db: Session, days: int, source: str) -> HistoryChoice:
+    return choose_history(db, days, source=source)
+
+
+def _trips(db: Session, days: int, hub: Optional[str], vehicle_type: Optional[str], driver: Optional[str], source: str = "auto") -> List[TripRecord]:
+    return filter_trips(_choice(db, days, source).trips, hub=hub, vehicle_type=vehicle_type, driver=driver)
 
 
 def _filters_text(hub, vehicle_type, driver) -> str:
@@ -83,17 +91,21 @@ TypeQ = Query(None, description="VAN, EV, BOX_TRUCK or SEMI_TRUCK")
 DriverQ = Query(None, description="Driver full name")
 FuelQ = Query(DEFAULT_FUEL_PRICE_PER_L, gt=0, description="Fuel price per litre (₹)")
 WageQ = Query(DEFAULT_DRIVER_COST_PER_HOUR, gt=0, description="Driver cost per hour (₹)")
+SourceQ = Query("auto", pattern="^(auto|recorded|simulated)$",
+                description="recorded: trips completed in the driver app; simulated: replayed history; auto: recorded when there are any")
 
 
 @router.get("/metrics", response_model=MetricsResponse, summary="Operational KPIs with breakdowns")
 def metrics(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
-            fuel_price: float = FuelQ, driver_cost: float = WageQ):
-    trips = _trips(days, hub, vehicle_type, driver)
+            fuel_price: float = FuelQ, driver_cost: float = WageQ, source: str = SourceQ, db: Session = Depends(get_db)):
+    choice = _choice(db, days, source)
+    trips = filter_trips(choice.trips, hub=hub, vehicle_type=vehicle_type, driver=driver)
     kw = dict(fuel_price_per_l=fuel_price, driver_cost_per_hour=driver_cost)
-    everything = history(days)
+    everything = choice.trips
     daily = [{"date": d, **m.as_dict()} for d, m in breakdown(trips, lambda t: t.date, **kw).items()]
     return MetricsResponse(
-        source=f"Simulated dispatch history: {days} days replayed through the VRPTW solver and ETA engine",
+        source=choice.label,
+        source_kind=choice.kind,
         filters=Filters(days=days, hub=hub, vehicle_type=vehicle_type, driver=driver),
         assumptions={"fuel_price_per_l": fuel_price, "driver_cost_per_hour": driver_cost},
         definitions=DEFINITIONS,
@@ -108,16 +120,17 @@ def metrics(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional
 
 
 @router.get("/export.csv", summary="CSV export of every delivery attempt", response_class=Response)
-def export_csv(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ):
-    body = stops_csv(_trips(days, hub, vehicle_type, driver))
+def export_csv(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
+               source: str = SourceQ, db: Session = Depends(get_db)):
+    body = stops_csv(_trips(db, days, hub, vehicle_type, driver, source))
     name = f"fleet-deliveries-{date.today().isoformat()}.csv"
     return Response(body, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/export.xlsx", summary="Excel export: deliveries, KPIs and per-hub sheets", response_class=Response)
 def export_xlsx(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
-                fuel_price: float = FuelQ, driver_cost: float = WageQ):
-    body = stops_xlsx(_trips(days, hub, vehicle_type, driver), fuel_price, driver_cost)
+                fuel_price: float = FuelQ, driver_cost: float = WageQ, source: str = SourceQ, db: Session = Depends(get_db)):
+    body = stops_xlsx(_trips(db, days, hub, vehicle_type, driver, source), fuel_price, driver_cost)
     name = f"fleet-deliveries-{date.today().isoformat()}.xlsx"
     return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
@@ -125,7 +138,7 @@ def export_xlsx(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Opti
 
 @router.get("/summary.pdf", summary="Printable executive trip summary", response_class=Response)
 def export_pdf(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
-               fuel_price: float = FuelQ, driver_cost: float = WageQ):
-    pdf = summary_pdf(_trips(days, hub, vehicle_type, driver), _filters_text(hub, vehicle_type, driver), fuel_price, driver_cost)
+               fuel_price: float = FuelQ, driver_cost: float = WageQ, source: str = SourceQ, db: Session = Depends(get_db)):
+    pdf = summary_pdf(_trips(db, days, hub, vehicle_type, driver, source), _filters_text(hub, vehicle_type, driver), fuel_price, driver_cost)
     name = f"executive-trip-summary-{date.today().isoformat()}.pdf"
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})

@@ -150,17 +150,21 @@ export default function TrackingMap({ views, colors, selectedId, hoveredId, onSe
       const color = colors[v.plan.id]
       const focused = focusId === v.plan.id
       const faded = focusId !== null && !focused
-      if (v.pathDone.length > 1) L.polyline(v.pathDone, { color, weight: focused ? 6 : 4, opacity: faded ? 0.2 : 0.9, lineCap: 'round', interactive: false }).addTo(trail)
+      // The driven trail comes from the plan; for a truck on live GPS it would disagree with the real marker, so skip it
+      // and show the fix's accuracy instead.
+      if (!v.gps && v.pathDone.length > 1) L.polyline(v.pathDone, { color, weight: focused ? 6 : 4, opacity: faded ? 0.2 : 0.9, lineCap: 'round', interactive: false }).addTo(trail)
+      if (v.gps?.accuracyM) L.circle(v.position, { radius: Math.min(v.gps.accuracyM, 500), color, weight: 1, opacity: 0.4, fillOpacity: 0.08, interactive: false }).addTo(trail)
       const moving = v.speedKmh > 0 && v.state !== 'ROUTE_BLOCKED'
       const iconColor = v.state === 'ROUTE_BLOCKED' ? '#dc2626' : color
-      const iconKey = `${iconColor}|${moving}|${selectedId === v.plan.id}|${focused}`
+      const iconKey = `${iconColor}|${moving}|${selectedId === v.plan.id}|${focused}|${!!v.gps}`
       const existing = vehicles.current.get(v.plan.id)
-      const icon = () => vehicleIcon(iconColor, v.plan.vehicle.plate_number, moving, selectedId === v.plan.id, focused)
+      const icon = () => vehicleIcon(iconColor, v.gps ? `${v.plan.vehicle.plate_number} · GPS` : v.plan.vehicle.plate_number, moving, selectedId === v.plan.id, focused || !!v.gps)
       if (existing) {
         if (existing.anim !== null) { cancelAnimationFrame(existing.anim); existing.anim = null }
         const moved = haversineKm(existing.at, v.position) > 0.001
         // Glide only when someone can see it: background tabs pause animation frames, so jump instead.
-        const road = moved && !reducedMotion && !document.hidden ? drivenSince(existing.at, v.pathDone) : null
+        // Live GPS positions jump to the reported fix; simulated trucks glide along the road.
+        const road = moved && !v.gps && !reducedMotion && !document.hidden ? drivenSince(existing.at, v.pathDone) : null
         if (road && road.length > 1) glide(existing, road, GLIDE_MS)
         else { existing.marker.setLatLng(v.position); existing.at = v.position }
         if (existing.iconKey !== iconKey) { existing.marker.setIcon(icon()); existing.iconKey = iconKey }

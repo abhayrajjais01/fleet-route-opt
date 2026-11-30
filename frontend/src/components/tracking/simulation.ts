@@ -49,6 +49,8 @@ export interface TripView {
   plan: TripPlan
   state: TripState
   position: LatLng
+  /** Set when the truck's real GPS position replaces the simulated one (Live Tracking). */
+  gps?: { ageS: number; accuracyM: number | null; speedKmh: number | null }
   heading: number
   speedKmh: number
   stops: StopView[]

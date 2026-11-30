@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     OSRM_TIMEOUT_S: float = 6.0
     # Time-of-day congestion (rush hours) applied to every drive time; see services/optimizer/traffic.py.
     TRAFFIC_MODEL: bool = True
+    # Local time zone of the operation: report dates and delivery windows are in this zone.
+    OPERATING_TIMEZONE: str = "Asia/Kolkata"
+    # Live GPS: positions older than this are not shown as live; pings closer together than this are dropped.
+    GPS_FRESH_MINUTES: int = 5
+    GPS_MIN_INTERVAL_S: int = 10
 
     # CORS Whitelist
     BACKEND_CORS_ORIGINS: List[str] = [

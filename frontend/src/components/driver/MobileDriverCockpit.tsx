@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { trackingApi } from '../../lib/trackingApi'
 import type { Driver, Hub, Shipment, Vehicle } from '../../lib/types'
 import { arriveAtStop, deliverShipment, departShipment, failDelivery, reportDelay as apiReportDelay } from '../../lib/transitApi'
 import { API_V1, ApiError } from '../../lib/api'
@@ -132,14 +133,24 @@ export default function MobileDriverCockpit({
   const [userPos, setUserPos] = useState<{ lat: number; lon: number; accuracy: number } | null>(null)
   const [locating, setLocating] = useState<'off' | 'waiting' | 'on' | 'denied'>('off')
   const watchId = React.useRef<number | null>(null)
+  // While location is on, the position is also shared with dispatch (Live Tracking), at most every 15 s.
+  const lastShared = React.useRef(0)
+  const [sharing, setSharing] = useState<{ ok: boolean; text: string } | null>(null)
+  function shareWithDispatch(p: GeolocationPosition) {
+    if (!authToken || Date.now() - lastShared.current < 15000) return
+    lastShared.current = Date.now()
+    trackingApi.share(authToken, p)
+      .then(r => setSharing(r.stored || r.reason === 'too soon after the last position' ? { ok: true, text: 'Dispatch can see your location' } : { ok: false, text: `Not shared: ${r.reason}` }))
+      .catch(e => setSharing({ ok: false, text: (e as Error).message }))
+  }
   function toggleLocation() {
     if (watchId.current !== null) {
-      navigator.geolocation.clearWatch(watchId.current); watchId.current = null; setUserPos(null); setLocating('off'); return
+      navigator.geolocation.clearWatch(watchId.current); watchId.current = null; setUserPos(null); setLocating('off'); setSharing(null); return
     }
     if (!('geolocation' in navigator)) { setLocating('denied'); return }
     setLocating('waiting')
     watchId.current = navigator.geolocation.watchPosition(
-      p => { setUserPos({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }); setLocating('on') },
+      p => { setUserPos({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }); setLocating('on'); shareWithDispatch(p) },
       () => { if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current); watchId.current = null; setLocating('denied') },
       { enableHighAccuracy: true, maximumAge: 10000 },
     )
@@ -450,6 +461,9 @@ export default function MobileDriverCockpit({
             className={`absolute top-2 right-2 z-[400] px-2.5 py-1 rounded-lg text-[11px] font-semibold shadow ${locating === 'on' ? 'bg-sky-500 text-white' : 'bg-white/95 text-slate-700'}`}>
             {locating === 'on' ? '● Live location on' : locating === 'waiting' ? 'Locating…' : locating === 'denied' ? 'Location unavailable' : '◎ My location'}
           </button>
+          {locating === 'on' && sharing && (
+            <p role="status" className={`absolute top-10 right-2 z-[400] max-w-[70%] px-2 py-1 rounded-lg text-[10px] font-medium shadow ${sharing.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{sharing.text}</p>
+          )}
           <div className="absolute bottom-2 left-2 z-[400] flex items-center gap-2 px-2 py-1 rounded-lg bg-white/95 text-[10px] text-slate-600 shadow">
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-600" />Current</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-500" />Upcoming</span>
