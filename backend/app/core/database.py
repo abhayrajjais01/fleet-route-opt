@@ -103,6 +103,7 @@ def apply_database_migrations() -> None:
     that SQLAlchemy Base.metadata.create_all() does not modify on existing tables.
     """
     _add_missing_columns()
+    _make_timestamps_tz_aware()
 
     if engine.dialect.name == "postgresql":
         try:
@@ -121,12 +122,39 @@ _ADDED_COLUMNS = [
     ("shipments", "hazard_class", "VARCHAR(10)"),
     ("users", "must_change_password", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ("users", "token_version", "INTEGER NOT NULL DEFAULT 0"),
-    ("users", "reset_requested_at", "TIMESTAMP"),
+    ("users", "reset_requested_at", "{timestamptz}"),
     ("shipments", "dispatch_time", "VARCHAR(5)"),
     ("shipments", "route_sequence", "INTEGER"),
     ("shipments", "delivery_code_nonce", "VARCHAR(32)"),
     ("shipments", "delivery_code_attempts", "INTEGER NOT NULL DEFAULT 0"),
 ]
+
+
+# Columns the models declare DateTime(timezone=True) that an earlier migration added without a time zone.
+_TZ_AWARE_COLUMNS = [("users", "reset_requested_at")]
+
+
+def _make_timestamps_tz_aware() -> None:
+    """
+    PostgreSQL only (SQLite has no separate type). Converts these columns to TIMESTAMP WITH TIME ZONE, as a fresh
+    database created by create_all() has them. Stored values are read as UTC: the app only ever writes UTC times.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    try:
+        with engine.connect() as conn:
+            for table, column in _TZ_AWARE_COLUMNS:
+                kind = conn.execute(text(
+                    "SELECT data_type FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c"
+                ), {"t": table, "c": column}).scalar()
+                if kind == "timestamp without time zone":
+                    conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN {column} TYPE TIMESTAMP WITH TIME ZONE "
+                                      f"USING {column} AT TIME ZONE 'UTC'"))
+                    logger.info(f"Schema migration: {table}.{column} is now TIMESTAMP WITH TIME ZONE")
+            conn.commit()
+    except Exception as e:
+        logger.warning(f"Time zone migration notice: {e}")
 
 
 def _add_missing_columns() -> None:
@@ -141,6 +169,8 @@ def _add_missing_columns() -> None:
                     continue
                 existing = {c["name"] for c in inspector.get_columns(table)}
                 if column not in existing:
+                    # The type create_all() would use: DATETIME on SQLite, TIMESTAMP WITH TIME ZONE on PostgreSQL.
+                    ddl = ddl.replace("{timestamptz}", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME")
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
                     logger.info(f"Schema migration: added {table}.{column}")
             conn.commit()
