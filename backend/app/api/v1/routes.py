@@ -24,6 +24,7 @@ from fastapi.responses import Response
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.clock import operating_today
 from app.schemas.route import (
     CitationResponse,
     DisruptionRequest,
@@ -278,7 +279,7 @@ def route_manifest(request: ManifestRequest, user: User = Depends(get_current_us
     directions = road_directions([hub] + [(s.lat, s.lon) for s in stops] + [hub])
     ex = explain_route(request.hub_name, hub, stops, info, vehicle, request.vehicle.label or request.vehicle.id, ev, _hhmm(request.departure),
                        directions=directions, driver_name=request.vehicle.driver_name)
-    day = request.service_date or date.today().isoformat()
+    day = request.service_date or operating_today().isoformat()
     body = manifest_pdf(request.hub_name, request.vehicle.label or request.vehicle.id, request.vehicle.driver_name, stops, info, ev,
                         _hhmm(request.departure), ex.legs, day)
     return _pdf(body, f"manifest-{(request.vehicle.label or request.vehicle.id).replace(' ', '')}-{day}.pdf")
@@ -286,7 +287,7 @@ def route_manifest(request: ManifestRequest, user: User = Depends(get_current_us
 
 @router.post("/receipt.pdf", summary="Customer delivery receipt (proof of delivery)", response_class=Response)
 def delivery_receipt(request: ReceiptRequest, user: User = Depends(get_current_user)):
-    day = request.service_date or date.today().isoformat()
+    day = request.service_date or operating_today().isoformat()
     r = Receipt(**{**request.model_dump(), "service_date": day})
     return _pdf(receipt_pdf(r), f"receipt-{request.tracking_number}.pdf")
 

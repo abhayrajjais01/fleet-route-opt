@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.core.clock import operating_today
 from app.core.config import settings
 from app.models.fleet import Driver, Hub, Vehicle
 from app.models.shipment import Shipment
@@ -149,7 +150,7 @@ def choose_history(db: Optional[Session], days: int, end: Optional[date] = None,
     morning's deliveries count) and the simulation ends yesterday.
     """
     from app.services.analytics.history import history, simulated_history
-    today = datetime.now(_tz()).date()
+    today = operating_today()
     recorded: List[TripRecord] = recorded_trips(db, days, end or today) if db is not None and source in ("auto", "recorded") else []
     if source == "recorded" or (source == "auto" and recorded):
         n_stops = sum(len(t.stops) for t in recorded)
