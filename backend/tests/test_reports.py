@@ -91,13 +91,10 @@ def test_csv_cells_cannot_inject_formulas():
 def test_history_window_rolls_over_daily(monkeypatch):
     import datetime as dt
     from app.services.analytics import history as h
-    class Day(dt.date):
-        today_value = dt.date(2026, 11, 20)
-        @classmethod
-        def today(cls): return cls.today_value
-    monkeypatch.setattr(h, "date", Day)
+    today = {"value": dt.date(2026, 11, 20)}            # the business day in India (app.core.clock)
+    monkeypatch.setattr(h, "operating_today", lambda: today["value"])
     first = h.history(3)
-    Day.today_value = dt.date(2026, 11, 21)
+    today["value"] = dt.date(2026, 11, 21)
     second = h.history(3)
     assert {t.date for t in first} != {t.date for t in second}
     assert max(t.date for t in second) == "2026-11-20"

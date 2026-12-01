@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # Live GPS: positions older than this are not shown as live; pings closer together than this are dropped.
     GPS_FRESH_MINUTES: int = 5
     GPS_MIN_INTERVAL_S: int = 10
+    # Demo data at start-up: "true" adds the demo network and a played-out working day when missing; "reset" wipes the
+    # database first (demo deployments only, and only for one deploy: leave it on and every restart wipes the data).
+    SEED_DEMO_DATA: str = "false"
     # Where hubs and delivery points may be: (south, north, west, east) in degrees. Mainland India and its islands.
     SERVICE_AREA_NAME: str = "India"
     SERVICE_AREA_BOUNDS: List[float] = [6.5, 37.5, 68.0, 97.5]

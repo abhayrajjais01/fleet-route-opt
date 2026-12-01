@@ -38,6 +38,13 @@ async def lifespan(app: FastAPI):
         logger.info("Database schemas verified & synchronized.")
     except Exception as e:
         logger.error(f"Database startup initialization error: {e}", exc_info=True)
+
+    # Step 3: Demo deployments seed themselves (SEED_DEMO_DATA), however the server was started.
+    try:
+        from app.services.demo_data import seed_from_settings
+        seed_from_settings()
+    except Exception as e:
+        logger.error(f"Demo data seeding failed: {e}", exc_info=True)
     
     # Control passes to the application to handle incoming HTTP requests
     yield
