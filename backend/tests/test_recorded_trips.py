@@ -163,3 +163,18 @@ def test_executive_dashboard_uses_recorded_trips_for_finished_days(world, client
     assert body["source"].startswith("Recorded trips: 1 trip and 2 stops")
     deliveries = next(k for k in body["kpis"] if k["key"] == "deliveries")
     assert deliveries["value"] == 1
+
+
+def test_business_dates_follow_india_not_the_server_clock(monkeypatch):
+    """Servers run on UTC: at 18:40 UTC it is already 00:10 the next day in India, and 'yesterday' must be India's."""
+    import app.core.clock as clock
+    from app.services.executive_analytics import resolve_period
+
+    class Late(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            t = datetime(2026, 12, 1, 18, 40, tzinfo=timezone.utc)
+            return t.astimezone(tz) if tz else t.replace(tzinfo=None)
+    monkeypatch.setattr(clock, "datetime", Late)
+    assert clock.operating_today().isoformat() == "2026-12-02"
+    assert resolve_period(None, None).date_to.isoformat() == "2026-12-01"

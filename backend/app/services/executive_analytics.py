@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Dict, List, Optional, Sequence
 
+from app.core.clock import operating_today
 from app.services.analytics.history import NETWORK, simulated_history
 from app.services.analytics.recorded_history import choose_history
 from app.services.analytics.metrics import (
@@ -68,7 +69,7 @@ class Period:
 
 def resolve_period(date_from: Optional[date], date_to: Optional[date], today: Optional[date] = None) -> Period:
     """Default: the 30 days ending yesterday. History exists up to yesterday, for at most 90 days per request."""
-    yesterday = (today or date.today()) - timedelta(days=1)
+    yesterday = (today or operating_today()) - timedelta(days=1)
     end = date_to or yesterday
     start = date_from or end - timedelta(days=29)
     if end > yesterday:

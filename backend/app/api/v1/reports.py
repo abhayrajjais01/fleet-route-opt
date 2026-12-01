@@ -15,6 +15,7 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
+from app.core.clock import operating_today
 from app.core.security import require_roles
 from app.models.user import UserRole
 from pydantic import BaseModel
@@ -123,7 +124,7 @@ def metrics(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional
 def export_csv(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
                source: str = SourceQ, db: Session = Depends(get_db)):
     body = stops_csv(_trips(db, days, hub, vehicle_type, driver, source))
-    name = f"fleet-deliveries-{date.today().isoformat()}.csv"
+    name = f"fleet-deliveries-{operating_today().isoformat()}.csv"
     return Response(body, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
@@ -131,7 +132,7 @@ def export_csv(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optio
 def export_xlsx(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
                 fuel_price: float = FuelQ, driver_cost: float = WageQ, source: str = SourceQ, db: Session = Depends(get_db)):
     body = stops_xlsx(_trips(db, days, hub, vehicle_type, driver, source), fuel_price, driver_cost)
-    name = f"fleet-deliveries-{date.today().isoformat()}.xlsx"
+    name = f"fleet-deliveries-{operating_today().isoformat()}.xlsx"
     return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
@@ -140,5 +141,5 @@ def export_xlsx(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Opti
 def export_pdf(days: int = DaysQ, hub: Optional[str] = HubQ, vehicle_type: Optional[str] = TypeQ, driver: Optional[str] = DriverQ,
                fuel_price: float = FuelQ, driver_cost: float = WageQ, source: str = SourceQ, db: Session = Depends(get_db)):
     pdf = summary_pdf(_trips(db, days, hub, vehicle_type, driver, source), _filters_text(hub, vehicle_type, driver), fuel_price, driver_cost)
-    name = f"executive-trip-summary-{date.today().isoformat()}.pdf"
+    name = f"executive-trip-summary-{operating_today().isoformat()}.pdf"
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})

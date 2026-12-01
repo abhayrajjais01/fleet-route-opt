@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from typing import List, Tuple
 
+from app.core.clock import operating_today
 from app.services.analytics.metrics import StopRecord, TripRecord
 from app.services.optimizer import osrm_client
 from app.services.optimizer.distance_matrix import build_distance_matrix
@@ -129,13 +130,13 @@ def _simulate_day(day: date) -> List[TripRecord]:
 def history(days: int = 30) -> Tuple[TripRecord, ...]:
     """Trips for the `days` days ending yesterday. The end date is part of the cache key, so the window rolls over
     at midnight on a long-running server instead of serving yesterday's cached history forever."""
-    return simulated_history(days, date.today() - timedelta(days=1))
+    return simulated_history(days, operating_today() - timedelta(days=1))
 
 
 @lru_cache(maxsize=32)
 def simulated_history(days: int = 30, end: date | None = None) -> Tuple[TripRecord, ...]:
     """Trips for the `days` days ending yesterday (or `end`), oldest first. Cached: the history is deterministic."""
-    end = end or (date.today() - timedelta(days=1))
+    end = end or (operating_today() - timedelta(days=1))
     out: List[TripRecord] = []
     for i in range(days - 1, -1, -1):
         out.extend(simulate_day(end - timedelta(days=i)))
