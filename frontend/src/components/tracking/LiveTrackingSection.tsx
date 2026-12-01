@@ -4,7 +4,7 @@
 // Positions, ETAs and SLA risk are derived from the clock + reported events (see simulation.ts), so dragging
 // the slider or reporting a delay instantly re-plays the day.
 // Integrates Track A's VRPTW solver stop sequencing with Track B's In-Transit FSM lifecycle.
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { AuditEntry, Driver, Hub, Shipment, ShipmentStatus, UserRole, Vehicle } from '../../lib/types'
 import { clock, estimateLeg, toMinutes, type LatLng } from '../../lib/geo'
 import { roadRoute } from '../../lib/roads'
@@ -93,6 +93,13 @@ export default function LiveTrackingSection({
   const [plans, setPlans] = useState<TripPlan[]>([])
   const [events, setEvents] = useState<Record<string, TripEvents>>({})
   const [simMin, setSimMin] = useState(toMinutes('08:20'))
+  const clockStarted = useRef(false)
+  useEffect(() => {
+    if (clockStarted.current || !shipments.length) return
+    clockStarted.current = true
+    const last = lastRecordedMinute(shipments)
+    if (last != null) setSimMin(last)
+  }, [shipments])
   const [playing, setPlaying] = useState(true)
   const [rate, setRate] = useState(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -109,9 +116,16 @@ export default function LiveTrackingSection({
   const [fix, setFix] = useState<{ planId: string; plate: string; loading: boolean; proposal?: DisruptionProposal; error?: string } | null>(null)
 
   const tripInputs = useMemo(() => {
+    const OPEN = ['ASSIGNED', 'IN_TRANSIT', 'ARRIVED']
     const byVehicle = new Map<number, Shipment[]>()
+    // A truck's trip is its open stops plus the ones already finished on the same dispatch (same departure time),
+    // so it shows "2 of 3 delivered" instead of starting over from the remaining stop.
+    const departureOf = new Map<number, string>()
+    for (const s of shipments) if (s.assigned_vehicle_id && OPEN.includes(s.status) && s.dispatch_time) departureOf.set(s.assigned_vehicle_id, s.dispatch_time)
     for (const s of shipments) {
-      if (!s.assigned_vehicle_id || !['ASSIGNED', 'IN_TRANSIT', 'ARRIVED'].includes(s.status)) continue
+      if (!s.assigned_vehicle_id) continue
+      const finishedOnThisTrip = (s.status === 'DELIVERED' || s.status === 'FAILED') && s.dispatch_time != null && departureOf.get(s.assigned_vehicle_id) === s.dispatch_time
+      if (!OPEN.includes(s.status) && !finishedOnThisTrip) continue
       if (!Number.isFinite(s.latitude) || !Number.isFinite(s.longitude)) continue
       byVehicle.set(s.assigned_vehicle_id, [...(byVehicle.get(s.assigned_vehicle_id) ?? []), s])
     }
@@ -539,7 +553,7 @@ export default function LiveTrackingSection({
         </div>
 
         <button
-          onClick={() => { setEvents({}); setSimMin(toMinutes('08:20')) }}
+          onClick={() => { setEvents({}); setSimMin(lastRecordedMinute(shipments) ?? toMinutes('08:20')) }}
           title="Reset reported events and rewind to 08:20"
           className="text-xs text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
         >
@@ -960,4 +974,18 @@ function FixModal({ fix, onClose, onApprove }: {
       </div>
     </div>
   )
+}
+
+/** Local time of day (minutes) of the latest delivery or failure recorded in the last 24 hours, if any. */
+function lastRecordedMinute(shipments: Shipment[]): number | null {
+  const cutoff = Date.now() - 24 * 3600_000
+  let latest: Date | null = null
+  for (const s of shipments) {
+    if ((s.status !== 'DELIVERED' && s.status !== 'FAILED') || !s.updated_at || s.dispatch_time == null) continue
+    const at = new Date(/Z|[+-]\d\d:\d\d$/.test(s.updated_at) ? s.updated_at : `${s.updated_at}Z`)
+    if (at.getTime() >= cutoff && (!latest || at > latest)) latest = at
+  }
+  if (!latest) return null
+  const ist = new Date(latest.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }))
+  return Math.max(toMinutes('08:20'), ist.getHours() * 60 + ist.getMinutes())
 }
