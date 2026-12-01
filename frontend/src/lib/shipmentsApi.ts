@@ -11,12 +11,12 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` })
 
 type ApiShipment = Required<Pick<Shipment, 'id' | 'tracking_number' | 'customer_name' | 'destination_address' | 'latitude' | 'longitude' | 'weight_kg' | 'volume_m3'
   | 'time_window_start' | 'time_window_end' | 'priority' | 'status' | 'hub_id'>> & {
-  hazard_class: string | null; assigned_vehicle_id: number | null; dispatch_time: string | null; route_sequence: number | null }
+  hazard_class: string | null; assigned_vehicle_id: number | null; dispatch_time: string | null; route_sequence: number | null; updated_at?: string }
 
 const toShipment = (s: ApiShipment): Shipment => ({
   id: s.id, tracking_number: s.tracking_number, customer_name: s.customer_name, destination_address: s.destination_address, latitude: s.latitude, longitude: s.longitude,
   weight_kg: s.weight_kg, volume_m3: s.volume_m3, time_window_start: s.time_window_start, time_window_end: s.time_window_end, priority: s.priority, status: s.status,
-  hub_id: s.hub_id, hazard_class: s.hazard_class, assigned_vehicle_id: s.assigned_vehicle_id, dispatch_time: s.dispatch_time ?? undefined, route_sequence: s.route_sequence })
+  hub_id: s.hub_id, hazard_class: s.hazard_class, assigned_vehicle_id: s.assigned_vehicle_id, dispatch_time: s.dispatch_time ?? undefined, route_sequence: s.route_sequence, updated_at: s.updated_at })
 
 /** Order fields the server accepts on create and edit. */
 const orderBody = (s: Omit<Shipment, 'id'>) => ({
@@ -95,4 +95,11 @@ export function saveError(e: unknown): string {
   if (e instanceof TypeError) return 'Not saved: the server can’t be reached.'
   if (e instanceof ApiError && e.status === 401) return 'Not saved: your session has ended. Sign in again.'
   return e instanceof Error ? e.message : 'Not saved.'
+}
+
+/** Share of attempted deliveries that succeeded (delivered vs failed), from the shipments themselves. null: none attempted yet. */
+export function deliverySuccess(shipments: { status: string }[]): { pct: number | null; delivered: number; attempted: number } {
+  const delivered = shipments.filter(s => s.status === 'DELIVERED').length
+  const attempted = delivered + shipments.filter(s => s.status === 'FAILED').length
+  return { pct: attempted ? Math.round((delivered / attempted) * 1000) / 10 : null, delivered, attempted }
 }

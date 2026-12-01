@@ -7,6 +7,7 @@ import {
   TraceStep,
   CopilotQueryResponse,
 } from '../../lib/copilotApi'
+import { deliverySuccess } from '../../lib/shipmentsApi'
 
 export interface CopilotMsg {
   id: string
@@ -90,6 +91,9 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
   activeRole,
   authToken,
 }) => {
+  const success = deliverySuccess(shipments)
+  const plannedOn = new Set(shipments.filter((s) => ['ASSIGNED', 'IN_TRANSIT', 'ARRIVED'].includes(s.status)).map((s) => s.assigned_vehicle_id))
+  const workingVehicles = vehicles.filter((v) => v.current_status === 'IN_TRANSIT' || plannedOn.has(v.id)).length
   const [messages, setMessages] = useState<CopilotMsg[]>([
     {
       id: 'welcome',
@@ -161,12 +165,12 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
           time_window_end: s.time_window_end,
         })),
         total_vehicles_count: vehicles.length,
-        active_vehicles_count: vehicles.filter((v) => v.current_status !== 'AVAILABLE' && v.current_status !== 'DECOMMISSIONED').length,
+        active_vehicles_count: workingVehicles,
         total_drivers_count: drivers.length,
         on_duty_drivers_count: drivers.filter((d) => d.status === 'ON_DUTY' || d.status === 'ON_TRIP').length,
         in_transit_shipments_count: shipments.filter((s) => s.status === 'IN_TRANSIT').length,
         unassigned_shipments_count: shipments.filter((s) => s.status === 'UNASSIGNED').length,
-        otif_rate: '99.2%',
+        otif_rate: success.pct == null ? 'no deliveries attempted yet' : `${success.pct}% delivered (${success.delivered} of ${success.attempted} attempted)`,
         active_role: activeRole,
       }
 
@@ -213,8 +217,8 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
 
   const statBar = [
     {
-      label: 'Vehicles Active',
-      value: vehicles.filter((v) => v.current_status !== 'AVAILABLE' && v.current_status !== 'DECOMMISSIONED').length,
+      label: 'Trucks working',
+      value: workingVehicles,
       color: '#2563eb',
     },
     {
@@ -232,7 +236,7 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
       value: drivers.filter((d) => d.status === 'ON_DUTY' || d.status === 'ON_TRIP').length,
       color: '#15803d',
     },
-    { label: 'OTIF Rate', value: '99.2%', color: '#15803d' },
+    { label: 'Delivered', value: success.pct == null ? '—' : `${success.delivered} of ${success.attempted}`, color: success.pct == null || success.pct >= 90 ? '#15803d' : '#b45309' },
   ]
 
   return (
@@ -278,7 +282,7 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
               Live Shipments
             </p>
             <span className="text-[10px] font-mono text-slate-400">
-              {shipments.filter((s) => s.status !== 'DELIVERED').length} Active
+              {shipments.filter((s) => s.status !== 'DELIVERED').length} open
             </span>
           </div>
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
@@ -298,12 +302,16 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
                       className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                         s.status === 'UNASSIGNED'
                           ? 'bg-rose-100 text-rose-700'
-                          : s.status === 'IN_TRANSIT'
+                          : s.status === 'FAILED'
+                          ? 'bg-amber-100 text-amber-800'
+                          : s.status === 'IN_TRANSIT' || s.status === 'ARRIVED'
                           ? 'bg-violet-100 text-violet-700'
+                          : s.status === 'ASSIGNED' || s.status === 'CLUSTERED'
+                          ? 'bg-sky-100 text-sky-700'
                           : 'bg-emerald-100 text-emerald-700'
                       }`}
                     >
-                      {s.status}
+                      {s.status === 'FAILED' ? 'FAILED · REDISPATCH' : s.status.replace('_', ' ')}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-700 font-medium truncate">

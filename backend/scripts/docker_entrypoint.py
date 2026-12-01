@@ -3,7 +3,7 @@ docker_entrypoint.py - Container start-up for the backend image (Week 16).
 
 1. Waits for the database to accept connections (PostgreSQL starts slower than the API container).
 2. Creates/migrates the schema (same idempotent steps the app runs on startup).
-3. Seeds demo users, fleet and shipments when SEED_DEMO_DATA=true (the seed script skips existing rows).
+3. (Demo data is seeded by the app at start-up when SEED_DEMO_DATA is set.)
 4. Execs uvicorn on $PORT, so signals go straight to the server.
 """
 
@@ -33,9 +33,7 @@ def main() -> None:
     wait_for_database(int(os.environ.get("DB_WAIT_SECONDS", "60")))
     Base.metadata.create_all(bind=engine)
     apply_database_migrations()
-    if os.environ.get("SEED_DEMO_DATA", "false").lower() in {"1", "true", "yes"}:
-        from scripts.seed_demo_data import seed
-        seed()
+    # Demo data (SEED_DEMO_DATA) is seeded by the app itself at start-up, so it also works without this image.
     port = os.environ.get("PORT", "8000")
     workers = os.environ.get("WEB_CONCURRENCY", "2")
     os.execvp("uvicorn", ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", port, "--workers", workers, "--proxy-headers",
