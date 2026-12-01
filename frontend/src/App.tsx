@@ -15,6 +15,7 @@ import { planChange, proofMethod, proofTime, saveError, shipmentsApi, type PlanS
 import { arriveAtStop, deliveryProof, departShipment } from './lib/transitApi'
 import { downloadFile } from './lib/download'
 import { PLACES } from './lib/places'
+import { outsideReason } from './lib/serviceArea'
 import { fleetApi, type Extras, type NewUser, type Roster } from './lib/fleetApi'
 import type { UserRole, VehicleType, VehicleStatus, DriverStatus, LicenseType, ShipmentStatus, ShipmentPriority, AuditAction, AdminSection, Vehicle, Driver, Hub, Shipment, User, AuditEntry } from './lib/types'
 
@@ -23,6 +24,7 @@ const ComplianceInspector = lazy(() => import('./components/compliance/Complianc
 const LiveTrackingSection = lazy(() => import('./components/tracking/LiveTrackingSection'))
 const DispatchPlanner = lazy(() => import('./components/workflow/DispatchPlanner'))
 const NetworkMapSection = lazy(() => import('./components/map/NetworkMapSection'))
+const LocationPicker = lazy(() => import('./components/map/LocationPicker'))
 const MobileDriverCockpit = lazy(() => import('./components/driver/MobileDriverCockpit'))
 const RoutePlannerSection = lazy(() => import('./components/routes/RoutePlannerSection'))
 const ReportsSection = lazy(() => import('./components/reports/ReportsSection'))
@@ -368,7 +370,7 @@ function FleetSection({ vehicles, drivers, hubs, users, onManageUsers, addAudit,
 
   const blankV = { name: '', plate_number: '', vehicle_type: 'VAN' as VehicleType, max_payload_kg: 1000, max_volume_m3: 10, fuel_efficiency_kpl: 12, current_status: 'AVAILABLE' as VehicleStatus, assigned_hub_id: 1, fuel_pct: 80 }
   const blankD = { full_name: '', license_number: '', license_type: 'CLASS_B' as LicenseType, phone_number: '', status: 'OFF_DUTY' as DriverStatus, max_driving_hours_per_day: 8, assigned_hub_id: 1, current_vehicle_id: null as number | null, rating: 4.5 }
-  const blankH = { name: '', code: '', address: '', latitude: 19.1, longitude: 72.8, contact_phone: '', operating_hours: '06:00–22:00' }
+  const blankH = { name: '', code: '', address: '', latitude: NaN, longitude: NaN, contact_phone: '', operating_hours: '06:00–22:00' }
   const [vf, setVf] = useState(blankV)
   const [df, setDf] = useState(blankD)
   const [hf, setHf] = useState(blankH)
@@ -394,6 +396,8 @@ function FleetSection({ vehicles, drivers, hubs, users, onManageUsers, addAudit,
     })
   }
   function saveHub() {
+    const where = outsideReason(hf.latitude, hf.longitude, "The hub's location")
+    if (where) { setFleetError(where); return }
     const id = modal === 'edit-h' ? editTarget.id : undefined
     run(() => fleet.saveHub(hf, id), () => { setModal(null); setHf(blankH) })
   }
@@ -544,7 +548,12 @@ function FleetSection({ vehicles, drivers, hubs, users, onManageUsers, addAudit,
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3"><Field label="Hub Name"><input className={inputCls} value={hf.name} onChange={e => setHf(p => ({ ...p, name: e.target.value }))} /></Field><Field label="Hub Code"><input className={inputCls} value={hf.code} onChange={e => setHf(p => ({ ...p, code: e.target.value }))} /></Field></div>
             <Field label="Address"><input className={inputCls} value={hf.address} onChange={e => setHf(p => ({ ...p, address: e.target.value }))} /></Field>
-            <div className="grid grid-cols-2 gap-3"><Field label="Latitude"><input type="number" className={inputCls} value={hf.latitude} onChange={e => setHf(p => ({ ...p, latitude: +e.target.value }))} /></Field><Field label="Longitude"><input type="number" className={inputCls} value={hf.longitude} onChange={e => setHf(p => ({ ...p, longitude: +e.target.value }))} /></Field></div>
+            <Field label="Location on the map">
+              <Suspense fallback={<div className="h-44 rounded-lg bg-slate-100 animate-pulse" />}>
+                <LocationPicker kind="hub" latitude={hf.latitude} longitude={hf.longitude} address={hf.address}
+                  onChange={(lat, lon, label) => setHf(p => ({ ...p, latitude: lat, longitude: lon, address: p.address.trim() ? p.address : (label ?? p.address) }))} />
+              </Suspense>
+            </Field>
             <div className="grid grid-cols-2 gap-3"><Field label="Phone"><input className={inputCls} value={hf.contact_phone} onChange={e => setHf(p => ({ ...p, contact_phone: e.target.value }))} /></Field><Field label="Hours"><input className={inputCls} value={hf.operating_hours} onChange={e => setHf(p => ({ ...p, operating_hours: e.target.value }))} /></Field></div>
             {fleetError && <p role="alert" className="text-xs text-red-600">{fleetError}</p>}
             <div className="flex justify-end gap-2 pt-2"><button onClick={() => { setModal(null); setFleetError(null) }} className="px-4 py-2 text-sm border border-slate-200 rounded-lg text-slate-600">Cancel</button><button onClick={saveHub} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button></div>
@@ -599,10 +608,8 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
   async function save() {
     if (saving) return
     setFormError('')
-    if (form.latitude == null || form.longitude == null || !Number.isFinite(form.latitude) || !Number.isFinite(form.longitude)) {
-      setFormError('Choose the delivery area, or enter its latitude and longitude: routes are planned from the location.')
-      return
-    }
+    const where = outsideReason(form.latitude, form.longitude, 'The delivery location')
+    if (where) { setFormError(where); return }
     const norm = form.tracking_number.trim().toUpperCase()
     if (!norm) {
       setFormError('Tracking number cannot be empty.')
@@ -719,8 +726,10 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
                 detectedErrors.push(`Record #${rowNum}: Order "${tracking}" already exists in the active fleet roster.`)
                 return
               }
+              const where = outsideReason(Number(x.latitude), Number(x.longitude), `Record #${rowNum} ("${tracking}")`)
+              if (where) { detectedErrors.push(where); return }
               batchSeenSet.add(upper)
-              parsedRows.push({ ...blank, ...x, tracking_number: tracking, id: Date.now() + i })
+              parsedRows.push({ ...blank, ...x, latitude: Number(x.latitude), longitude: Number(x.longitude), tracking_number: tracking, id: Date.now() + i })
             })
             setBatchPreview(parsedRows)
             if (detectedErrors.length > 0) {
@@ -760,8 +769,11 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
 
           const customer = rowObj.customer_name || `Customer ${i}`
           const addr = rowObj.destination_address || 'Central Depot Delivery Area'
-          const lat = parseFloat(rowObj.latitude) || 19.0760
-          const lng = parseFloat(rowObj.longitude) || 72.8777
+          const lat = parseFloat(rowObj.latitude)
+          const lng = parseFloat(rowObj.longitude)
+          // No silent default: a missing or wrong location used to put the order in central Mumbai.
+          const where = outsideReason(lat, lng, `Row ${i + 1} ("${tracking}")`)
+          if (where) { detectedErrors.push(where); continue }
           const weight = parseFloat(rowObj.weight_kg) || 100
           const volume = parseFloat(rowObj.volume_m3) || 1.0
           const hubId = parseInt(rowObj.hub_id) || 1
@@ -812,7 +824,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
     let finalAdditions: Shipment[] = []
     let apiErrorList: string[] = []
     try {
-      const res = await actions.addMany(uniqueBatch.map(item => ({ ...item, latitude: item.latitude ?? 19.0760, longitude: item.longitude ?? 72.8777, hub_id: item.hub_id || hubs[0]?.id || 1 })))
+      const res = await actions.addMany(uniqueBatch.map(item => ({ ...item, hub_id: item.hub_id || hubs[0]?.id || 1 })))
       finalAdditions = res.created
       apiErrorList = res.errors
     } catch (e) {
@@ -1087,13 +1099,12 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
             )}
             <div className="grid grid-cols-2 gap-3"><Field label="Tracking #"><input className={inputCls} value={form.tracking_number} onChange={e => setForm(p => ({ ...p, tracking_number: e.target.value }))} placeholder="SHP-XXX-HUB" /></Field><Field label="Customer"><input className={inputCls} value={form.customer_name} onChange={e => setForm(p => ({ ...p, customer_name: e.target.value }))} /></Field></div>
             <Field label="Destination Address"><input className={inputCls} value={form.destination_address} onChange={e => setForm(p => ({ ...p, destination_address: e.target.value }))} /></Field>
-            <div className="grid grid-cols-3 gap-3">
-              <Field label="Delivery area"><select className={selCls} value="" onChange={e => { const pl = PLACES[Number(e.target.value)]; if (pl) setForm(p => ({ ...p, latitude: pl.lat, longitude: pl.lon, destination_address: p.destination_address || `${pl.area}, ${pl.city}` })) }}>
-                <option value="">Fill from area…</option>{PLACES.map((pl, i) => <option key={pl.area + pl.city} value={i}>{pl.area}, {pl.city}</option>)}
-              </select></Field>
-              <Field label="Latitude"><input type="number" step="any" className={inputCls} value={form.latitude ?? ''} onChange={e => setForm(p => ({ ...p, latitude: e.target.value === '' ? undefined : +e.target.value }))} /></Field>
-              <Field label="Longitude"><input type="number" step="any" className={inputCls} value={form.longitude ?? ''} onChange={e => setForm(p => ({ ...p, longitude: e.target.value === '' ? undefined : +e.target.value }))} /></Field>
-            </div>
+            <Field label="Delivery location">
+              <Suspense fallback={<div className="h-44 rounded-lg bg-slate-100 animate-pulse" />}>
+                <LocationPicker kind="delivery" latitude={form.latitude} longitude={form.longitude} address={form.destination_address} areas={PLACES}
+                  onChange={(lat, lon, label) => setForm(p => ({ ...p, latitude: lat, longitude: lon, destination_address: p.destination_address.trim() ? p.destination_address : (label ?? p.destination_address) }))} />
+              </Suspense>
+            </Field>
             <div className="grid grid-cols-3 gap-3">
               <Field label="Weight (kg)"><input type="number" className={inputCls} value={form.weight_kg} onChange={e => setForm(p => ({ ...p, weight_kg: +e.target.value }))} /></Field>
               <Field label="Volume (m³)"><input type="number" className={inputCls} value={form.volume_m3} onChange={e => setForm(p => ({ ...p, volume_m3: +e.target.value }))} /></Field>

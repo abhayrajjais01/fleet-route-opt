@@ -21,4 +21,10 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
   },
+  // MapLibre's tile worker (components/map/tiles.ts) is an ES module.
+  worker: { format: 'es' },
+  build: {
+    // The vector map library is one ~300 kB (gzip) chunk, loaded only when a map is shown.
+    chunkSizeWarningLimit: 1200,
+  },
 })
