@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
+from app.core.service_area import require_inside
 from app.models.user import User, UserRole
 from app.models.shipment import Shipment, ShipmentStatus, ShipmentPriority
 from app.models.fleet import Hub
@@ -153,6 +154,7 @@ def create_shipment(
     Requires ADMIN, FLEET_MANAGER, or DISPATCHER privileges.
     Verifies that the referenced hub exists and logs an immutable audit event.
     """
+    require_inside(payload.latitude, payload.longitude, "The delivery location")
     # Verify Hub existence
     hub = db.query(Hub).filter(Hub.id == payload.hub_id).first()
     if not hub:
@@ -247,6 +249,8 @@ def update_shipment(
     tracking = changes.get("tracking_number")
     if tracking and db.query(Shipment).filter(Shipment.tracking_number == tracking, Shipment.id != shipment_id).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Shipment with tracking number '{tracking}' already exists.")
+    if "latitude" in changes or "longitude" in changes:
+        require_inside(changes.get("latitude", shipment.latitude), changes.get("longitude", shipment.longitude), "The delivery location")
     start = changes.get("time_window_start", shipment.time_window_start)
     end = changes.get("time_window_end", shipment.time_window_end)
     if end < start:

@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     # Live GPS: positions older than this are not shown as live; pings closer together than this are dropped.
     GPS_FRESH_MINUTES: int = 5
     GPS_MIN_INTERVAL_S: int = 10
+    # Where hubs and delivery points may be: (south, north, west, east) in degrees. Mainland India and its islands.
+    SERVICE_AREA_NAME: str = "India"
+    SERVICE_AREA_BOUNDS: List[float] = [6.5, 37.5, 68.0, 97.5]
+    # Address search (geocoding). The public Nominatim server allows about one request a second; point this at a
+    # self-hosted Nominatim for heavier use. Results are limited to these countries.
+    GEOCODER_URL: str = "https://nominatim.openstreetmap.org/search"
+    GEOCODER_COUNTRIES: str = "in"
+    GEOCODER_USER_AGENT: str = "FleetOps-RouteOptimizer/1.0 (+https://fleet-route-opt.vercel.app)"
 
     # CORS Whitelist
     BACKEND_CORS_ORIGINS: List[str] = [
