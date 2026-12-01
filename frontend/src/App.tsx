@@ -11,7 +11,7 @@ import LoginPage from './components/auth/LoginPage'
 import ChangePassword from './components/auth/ChangePassword'
 import { activate, initials, restore, type Session } from './lib/session'
 import { ACCESS_NOTE, accountEmail, accountFor, appAccess, profileFor } from './lib/driverAccess'
-import { planChange, proofMethod, proofTime, saveError, shipmentsApi, type PlanState } from './lib/shipmentsApi'
+import { deliverySuccess, planChange, proofMethod, proofTime, saveError, shipmentsApi, type PlanState } from './lib/shipmentsApi'
 import { arriveAtStop, deliveryProof, departShipment } from './lib/transitApi'
 import { downloadFile } from './lib/download'
 import { PLACES } from './lib/places'
@@ -194,11 +194,14 @@ function CopilotDashboard({ vehicles, drivers, shipments, hubs, audit, setSectio
         : '✅ **No SLA risks detected.** All express shipments are on track for delivery within their time windows.'
     }
     if (ql.includes('optim') || ql.includes('vrptw') || ql.includes('route')) {
-      return `**VRPTW Optimization Report:**\n\n• Running Clarke-Wright Savings + 2-opt for ${hubs.length} hubs\n• **${avail.length} vehicles** eligible for dispatch\n• **${unassigned.length} shipments** need routing\n\nEstimated gain vs greedy: **+18.4%** distance reduction, **+₹2,400/week** fuel savings.\n\nGo to **Shipments** and click "AI Workflow" per shipment to trigger the optimizer with full node canvas.`
+      return `**VRPTW Optimization Report:**\n\n• Running Clarke-Wright Savings + 2-opt for ${hubs.length} hubs\n• **${avail.length} vehicles** eligible for dispatch\n• **${unassigned.length} shipments** need routing\n\nThe Route Planner shows the km saved against one trip per customer once it has run.\n\nGo to **Shipments** and click "AI Workflow" per shipment to trigger the optimizer with full node canvas.`
     }
     if (ql.includes('kpi') || ql.includes('summary') || ql.includes('performance')) {
-      const otif = 99.2
-      return `**Today's KPIs — 22 Sep 2026:**\n\n📦 Shipments in transit: **${inTransit.length}**\n✅ Delivered today: **${shipments.filter(s => s.status === 'DELIVERED').length}**\n🚛 Fleet utilization: **${Math.round((vehicles.filter(v => v.current_status !== 'AVAILABLE').length / vehicles.length) * 100)}%**\n⏱ OTIF rate: **${otif}%**\n🤖 AI compliance checks: **All passed**\n⛽ Avg fuel efficiency: **${(vehicles.reduce((s, v) => s + v.fuel_efficiency_kpl, 0) / vehicles.length).toFixed(1)} kpl**\n\nFleet is performing above target. ${unassigned.length > 0 ? `${unassigned.length} shipment${unassigned.length > 1 ? 's' : ''} still need dispatch.` : 'All shipments dispatched.'}`
+      const ok = deliverySuccess(shipments)
+      const failed = shipments.filter(s => s.status === 'FAILED').length
+      const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      const working = vehicles.filter(v => v.current_status !== 'DECOMMISSIONED')
+      return `**Today's KPIs — ${today}:**\n\n📦 Shipments in transit: **${inTransit.length}**\n✅ Delivered: **${ok.delivered}**${failed ? ` · failed: **${failed}** (to redispatch)` : ''}\n⏱ Delivery success: **${ok.pct == null ? 'no deliveries attempted yet' : `${ok.pct}% (${ok.delivered} of ${ok.attempted})`}**\n🚛 Trucks out or planned: **${working.length ? Math.round((working.filter(v => v.current_status === 'IN_TRANSIT').length / working.length) * 100) : 0}%** on the road\n⛽ Avg fuel efficiency: **${working.length ? (working.reduce((s, v) => s + v.fuel_efficiency_kpl, 0) / working.length).toFixed(1) : '—'} kpl**\n\n${unassigned.length > 0 ? `${unassigned.length} shipment${unassigned.length > 1 ? 's' : ''} still need dispatch.` : 'All shipments dispatched.'} On-time (OTIF) figures are in Reports.`
     }
     return `I've analyzed your fleet data. You have **${avail.length} available vehicles**, **${onDuty.length} drivers on duty**, and **${unassigned.length} shipments** awaiting assignment. Would you like me to run the VRPTW optimizer or check compliance for any specific shipment?`
   }
@@ -210,7 +213,7 @@ function CopilotDashboard({ vehicles, drivers, shipments, hubs, audit, setSectio
     setInput(''); setLoading(true)
     setTimeout(() => {
       const aid = (Date.now() + 1).toString()
-      setMessages(p => [...p, { id: aid, sender: 'assistant', content: buildResponse(text), timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), trace: `RouterAgent → classified: ${text.split(' ').slice(0, 3).join('_').toLowerCase()} (0.91 confidence)` }])
+      setMessages(p => [...p, { id: aid, sender: 'assistant', content: buildResponse(text), timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), trace: 'Answered in the browser from the data on this page (the AI copilot service was not used)' }])
       setLoading(false)
     }, 1100)
   }

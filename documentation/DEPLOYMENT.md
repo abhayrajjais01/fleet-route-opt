@@ -37,7 +37,7 @@ Open http://localhost. The compose file seeds the demo network (`SEED_DEMO_DATA=
 | `OSRM_TIMEOUT_S` | 6 | 2–3 for a server on the same network |
 | `TRAFFIC_MODEL` | `True` | `True` |
 | `ANTHROPIC_API_KEY` | unset | optional: enables the Claude planner for the Optimization Agent |
-| `SEED_DEMO_DATA` | `false` | `false` |
+| `SEED_DEMO_DATA` | `false` | `false` (`true` on a demo deployment; `reset` for one deploy to start the demo over) |
 | `WEB_CONCURRENCY` | 2 | about 2 × CPU cores |
 
 Frontend build arguments: `VITE_API_URL` (empty behind Nginx, else the API origin) and `VITE_DEMO_MODE`
@@ -46,10 +46,18 @@ Frontend build arguments: `VITE_API_URL` (empty behind Nginx, else the API origi
 ## 4. Database
 
 - **Tables and migrations** are applied by `scripts/docker_entrypoint.py` on every start (idempotent).
-- **Demo data**: `python scripts/seed_demo_data.py` adds the Mumbai – Navi Mumbai – Pune demo network (3 hubs,
-  6 vehicles, 7 drivers with linked logins, 11 shipments) and the demo accounts. It never changes existing rows.
-- **Resetting a demo database**: `python scripts/seed_demo_data.py --reset` drops **every table** first. Never run
-  it against production. Take a backup first (below).
+- **Demo data**: the Mumbai – Navi Mumbai – Pune network (3 hubs, 6 vehicles, 7 drivers with linked logins, 14
+  orders, the demo accounts) and one played-out working day: the morning plan approved, three trucks out, five
+  deliveries with signature or code, one failed delivery to redispatch, an afternoon truck planned, and orders still
+  to plan (an express dangerous-goods load, two Pune orders whose only truck is in maintenance). Every status comes
+  from running the app's own dispatch and transit services, with matching trip events, proofs and audit entries.
+  The day is shown as at 10:45 India time (today, or yesterday if seeded earlier). See `app/services/demo_data.py`.
+  - **On a server**: set `SEED_DEMO_DATA=true`. The app seeds itself at start-up (however it is started) and only
+    adds what is missing, so restarts change nothing.
+  - **To start the demo over** (e.g. before a presentation): set `SEED_DEMO_DATA=reset`, deploy once, then set it
+    back to `true`. Left on `reset`, every restart wipes the database.
+  - **Locally**: `python -m scripts.seed_demo_data` (add missing) or `--reset` (drops **every table** first).
+- Never seed or reset a real production database. Take a backup first (below).
 - **Backups (PostgreSQL)**: `pg_dump -Fc "$DATABASE_URL" > fleetops-$(date +%F).dump`; restore with
   `pg_restore --clean -d "$DATABASE_URL" fleetops-YYYY-MM-DD.dump`. Schedule daily dumps and keep 14 days.
 

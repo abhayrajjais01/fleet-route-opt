@@ -181,7 +181,8 @@ export function viewAt(plan: TripPlan, events: TripEvents, t: number): TripView 
     const windowEnd = toMinutes(shipment.time_window_end)
     const lateBy = Math.max(0, eta - windowEnd)
     let state: StopState
-    if (events.failed[shipment.id] !== undefined) state = 'FAILED'
+    if (events.failed[shipment.id] !== undefined || shipment.status === 'FAILED') state = 'FAILED'
+    else if (shipment.status === 'DELIVERED') state = 'DELIVERED'      // recorded by the driver: true whatever the clock
     else if (!Number.isFinite(eta) || (blocked && eta > events.blockedAt!)) state = blocked ? 'BLOCKED' : 'PENDING'
     else if (t >= serviceEnd) state = 'DELIVERED'
     else if (t >= eta) state = 'ARRIVED'
@@ -219,7 +220,7 @@ export function feedFor(view: TripView, events: TripEvents, t: number): FeedItem
   const out: FeedItem[] = []
   if (t >= p.departMin) out.push({ at: p.departMin, trip: tag, kind: 'depart', text: `Departed ${p.hub.code}` })
   for (const s of view.stops) {
-    if (s.state === 'FAILED') out.push({ at: events.failed[s.shipment.id], trip: tag, kind: 'failed', text: `${s.shipment.tracking_number} marked FAILED` })
+    if (s.state === 'FAILED') out.push({ at: events.failed[s.shipment.id] ?? Math.min(t, s.serviceEnd), trip: tag, kind: 'failed', text: `${s.shipment.tracking_number} marked FAILED` })
     else {
       if (t >= s.eta && Number.isFinite(s.eta)) out.push({ at: s.eta, trip: tag, kind: 'arrive', text: `Arrived ${s.shipment.tracking_number}${s.late ? ` (${Math.round(s.lateBy)} min late)` : ''}` })
       if (t >= s.serviceEnd && Number.isFinite(s.serviceEnd)) out.push({ at: s.serviceEnd, trip: tag, kind: 'deliver', text: `Delivered ${s.shipment.tracking_number} · POD captured` })
