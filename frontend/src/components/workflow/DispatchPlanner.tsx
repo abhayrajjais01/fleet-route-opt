@@ -13,6 +13,7 @@ import { routesApi } from '../../lib/routesApi'
 import { ragApi, type PolicyCitation } from '../../lib/ragApi'
 import LeafletMap from '../map/LeafletMap'
 import { PRIORITY_COLOR } from '../map/markers'
+import { MAX_HUB_REACH_KM, outsideReason, straightKm } from '../../lib/serviceArea'
 
 type Verdict = 'pass' | 'warn' | 'fail'
 export interface DispatchDecision { shipmentId: number; vehicleId: number; driverId: number; departure: string }
@@ -223,6 +224,37 @@ function PlanView({ shipment, hubs, vehicles, drivers, users, onDispatch, addAud
 
   if (!hasCoords || !hub) {
     return <div className="flex-1 flex items-center justify-center p-10 text-center"><div><p className="font-medium text-slate-800">This shipment has no location yet</p><p className="text-sm text-slate-500 mt-1">Add its coordinates in Shipments to plan a route.</p></div></div>
+  }
+
+  // A customer hundreds of km from the hub is a wrong location, not a trip: planning it gave "560-hour" routes.
+  const reachKm = straightKm([hub.latitude, hub.longitude], [shipment.latitude!, shipment.longitude!])
+  if (reachKm > MAX_HUB_REACH_KM) {
+    const stopProblem = outsideReason(shipment.latitude, shipment.longitude, `${shipment.tracking_number}'s delivery location`)
+    const hubProblem = outsideReason(hub.latitude, hub.longitude, `${hub.name}'s location`)
+    const nearHubs = hubs.filter(h => h.id !== hub.id && straightKm([h.latitude, h.longitude], [shipment.latitude!, shipment.longitude!]) <= MAX_HUB_REACH_KM)
+    return (
+      <div className="flex-1 flex items-center justify-center p-10">
+        <div role="alert" className="max-w-md rounded-2xl bg-white p-6 shadow-xl shadow-slate-900/10 ring-1 ring-red-200">
+          <p className="text-xs font-semibold uppercase tracking-wide text-red-600">Location looks wrong</p>
+          <p className="mt-1 text-lg font-semibold text-slate-900">{shipment.customer_name} is {Math.round(reachKm).toLocaleString('en-IN')} km from {hub.name}</p>
+          <p className="mt-2 text-sm text-slate-600">
+            {stopProblem ?? hubProblem ?? 'That is too far for a same-day delivery from this hub, so it can\'t be planned.'}
+          </p>
+          <ul className="mt-3 space-y-1 text-xs font-mono text-slate-500">
+            <li>Delivery: {shipment.destination_address} · {shipment.latitude!.toFixed(4)}, {shipment.longitude!.toFixed(4)}</li>
+            <li>Hub: {hub.address} · {hub.latitude.toFixed(4)}, {hub.longitude.toFixed(4)}</li>
+          </ul>
+          <p className="mt-3 text-sm text-slate-600">
+            {hubProblem && !stopProblem ? 'Fix the hub in Fleet Assets (Edit → search its address).' : 'Fix it in Shipments (Edit → search the address or drop the pin).'}
+          </p>
+          {nearHubs.length > 0 && !locked && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {nearHubs.map(h => <button key={h.id} onClick={() => setHubId(h.id)} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white">Plan from {h.name}</button>)}
+            </div>
+          )}
+        </div>
+      </div>
+    )
   }
 
   const closest = Object.entries(hubLegs).sort((a, b) => a[1].km - b[1].km)[0]

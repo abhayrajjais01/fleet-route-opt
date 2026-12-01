@@ -13,6 +13,7 @@ from typing import List, Optional, Tuple, Dict, Any, Union
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 
+from app.core.service_area import outside_reason
 from app.models.shipment import Shipment, ShipmentStatus, ShipmentPriority
 from app.models.fleet import Hub
 from app.models.user import User
@@ -161,6 +162,10 @@ def parse_and_validate_csv(
         except Exception:
             errors.append(BatchIngestionRowError(row=row_index, tracking_number=tracking, reason=f"Invalid longitude '{row.get('longitude')}'; must be a finite float between -180.0 and 180.0."))
             continue
+        area_problem = outside_reason(lat, lng, "The delivery location")
+        if area_problem:
+            errors.append(BatchIngestionRowError(row=row_index, tracking_number=tracking, reason=area_problem))
+            continue
 
         # Weight & Volume validation (strictly positive and finite)
         try:
@@ -306,6 +311,10 @@ def parse_and_validate_json(
         # Check finite float values
         if not math.isfinite(sc.latitude) or not math.isfinite(sc.longitude):
             errors.append(BatchIngestionRowError(row=idx, tracking_number=sc.tracking_number, reason="Coordinates must be finite numbers."))
+            continue
+        area_problem = outside_reason(sc.latitude, sc.longitude, "The delivery location")
+        if area_problem:
+            errors.append(BatchIngestionRowError(row=idx, tracking_number=sc.tracking_number, reason=area_problem))
             continue
         if not math.isfinite(sc.weight_kg) or not math.isfinite(sc.volume_m3):
             errors.append(BatchIngestionRowError(row=idx, tracking_number=sc.tracking_number, reason="Weight and volume must be finite numbers."))

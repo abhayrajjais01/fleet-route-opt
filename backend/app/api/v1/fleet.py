@@ -16,6 +16,7 @@ from sqlalchemy import func
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
+from app.core.service_area import require_inside
 from app.models.audit import AuditAction
 from app.models.user import User, UserRole
 from app.services.audit_service import record_audit_event
@@ -128,6 +129,7 @@ def create_hub(
     current_user: User = Depends(FLEET_MANAGERS),
 ):
     """Registers a new distribution hub facility. Checks for uniqueness of hub code."""
+    require_inside(hub_in.latitude, hub_in.longitude, "The hub's location")
     existing = db.query(Hub).filter(Hub.code == hub_in.code).first()
     if existing:
         raise HTTPException(
@@ -170,6 +172,8 @@ def update_hub(
     
     before = _snapshot(hub)
     update_data = hub_update.model_dump(exclude_unset=True)
+    if "latitude" in update_data or "longitude" in update_data:
+        require_inside(update_data.get("latitude", hub.latitude), update_data.get("longitude", hub.longitude), "The hub's location")
     for field, value in update_data.items():
         setattr(hub, field, value)
     
