@@ -16,7 +16,7 @@ import { MAX_HUB_REACH_KM, outsideReason, straightKm } from '../../lib/serviceAr
 import { usePolicyCitations, type PlanCheck } from '../../lib/policyChecks'
 import HazmatTag from '../common/HazmatTag'
 import RouteChecks from './RouteChecks'
-import { byUrgency, cannotAdd, capacityOf, droppedNote, fitOrders, loadOf, noRoomFor } from '../../lib/loadFit'
+import { cannotAdd, capacityOf, droppedNote, fitOrders, loadOf, noRoomFor } from '../../lib/loadFit'
 import { inr, tripCost } from '../../lib/costs'
 import { downloadFile } from '../../lib/download'
 import { clock, estimateLeg, toMinutes, type LatLng } from '../../lib/geo'
@@ -160,11 +160,12 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
     setOrderIds(applyFit([...tickedOrders, ...back], next))
   }
 
-  // Reset selections when the hub changes: all free vehicles, and the open orders that fit them.
+  // Reset selections when the hub changes: all free vehicles, and NO orders. The dispatcher ticks the orders to plan,
+  // and the load bar and greyed-out rows show what still fits.
   useEffect(() => {
     const freeVehicles = new Set(hubVehicles.filter(v => v.current_status === 'AVAILABLE').map(v => v.id))
     setVehicleIds(freeVehicles)
-    setOrderIds(applyFit(candidates.filter(plannable), freeVehicles))
+    setOrderIds(new Set()); setAutoDropped(new Set()); setLoadNote(null)
     setDriverIds(new Set(drivers.filter(d => d.assigned_hub_id === hubId && defaultOn(d)).map(d => d.id)))
     setPlan(null); setUnassigned({}); setStats(null); setError(null); setDispatched(false)
   }, [hubId])
@@ -180,19 +181,27 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
     })
     seenDrivers.current = new Set(here.map(d => d.id))
   }, [driverKey, hubId])
-  // Newly added sample orders join the selection.
+  // New orders are not ticked for the dispatcher; a ticked order that is no longer open (planned elsewhere, deleted)
+  // drops out of the selection.
   const candidateKey = candidates.map(s => s.id).join()
   useEffect(() => {
     setOrderIds(prev => {
-      const fresh = candidates.filter(s => plannable(s) && !prev.has(s.id) && !plan?.some(r => r.stops.includes(s))).sort(byUrgency)
-      if (!fresh.length) return prev
-      // Keep what is ticked; add the new orders that still fit, most urgent first.
-      const kept = new Set(prev), base = candidates.filter(s => prev.has(s.id))
-      const skipped = fresh.filter(s => { const why = cannotAdd(s, [...base, ...fresh.filter(f => kept.has(f.id))], capacity); if (!why) kept.add(s.id); return !!why })
-      setLoadNote(droppedNote(skipped.map(order => ({ order })), capacity))
-      return kept
+      const open = new Set(candidates.filter(plannable).map(s => s.id))
+      const next = new Set([...prev].filter(id => open.has(id)))
+      return next.size === prev.size ? prev : next
     })
   }, [candidateKey])
+  // Opened from an order ("Plan route", a new order): tick that one order, once, if the ticked vehicles have room.
+  const focusHandled = useRef<number | null>(null)
+  useEffect(() => {
+    if (!focusShipment || focusHandled.current === focusShipment.id || focusShipment.hub_id !== hubId) return
+    const s = candidates.find(c => c.id === focusShipment.id)
+    if (!s || !plannable(s)) return
+    focusHandled.current = s.id
+    const why = cannotAdd(s, [], capacityOf(hubVehicles.filter(v => vehicleIds.has(v.id))))
+    if (why) setLoadNote(why)
+    else setOrderIds(prev => new Set(prev).add(s.id))
+  }, [focusShipment?.id, hubId, candidateKey, vehicleIds])
 
   const hubPoint = { id: `hub-${hub.id}`, latitude: hub.latitude, longitude: hub.longitude }
   const hubDrivers = drivers.filter(d => d.assigned_hub_id === hubId)
@@ -559,7 +568,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
           {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
           <button onClick={optimize} disabled={busy || !orderIds.size || !vehicleIds.size}
             className="w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:bg-slate-100 disabled:text-slate-400">
-            {busy ? 'Optimizing…' : plan ? 'Re-optimize' : `Optimize ${orderIds.size} order${orderIds.size === 1 ? '' : 's'}`}
+            {busy ? 'Optimizing…' : plan ? 'Re-optimize' : orderIds.size ? `Optimize ${orderIds.size} order${orderIds.size === 1 ? '' : 's'}` : 'Tick the orders to plan'}
           </button>
         </div>
       </div>
