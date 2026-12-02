@@ -1,0 +1,4 @@
+# pnpm settings for the frontend (a single package, not a multi-package workspace).
+# tesseract.js only prints a funding message on install; skipping it is intended, so installs don't stop on it.
+ignoredBuiltDependencies:
+  - tesseract.js
