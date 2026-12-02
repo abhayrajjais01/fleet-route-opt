@@ -512,9 +512,9 @@ class CopilotStateGraph:
                         f"Unassigned Shipments Report ({len(unassigned)} Pending Dispatch):\n\n"
                         f"{items_text}\n\n"
                         "Operational Directive: These consignments are currently unassigned and awaiting vehicle allocation. "
-                        "Recommend opening the Dispatch Planner to cluster these stops and assign them to an available fleet unit before SLA deadlines."
+                        "Recommend opening the Route Planner to group these stops and assign them to an available vehicle before SLA deadlines."
                     )
-                    action = "Open Dispatch Planner to assign unrouted shipments to vehicle manifests."
+                    action = "Open the Route Planner to assign unrouted shipments to vehicles."
                     return narrative, action, {
                         "inquiry_type": "UNASSIGNED_SHIPMENTS",
                         "unassigned_count": len(unassigned),

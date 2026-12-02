@@ -307,7 +307,7 @@ def test_copilot_query_unassigned_shipments_with_context(graph: CopilotStateGrap
     assert resp.confidence >= 0.8
     assert "SHP-003-NV" in resp.response
     assert "Flipkart Supply Chain" in resp.response
-    assert "Dispatch Planner" in resp.suggested_action
+    assert "Route Planner" in resp.suggested_action
 
 
 def test_copilot_query_zero_unassigned_shipments(graph: CopilotStateGraph):
@@ -350,7 +350,7 @@ def test_copilot_query_pending_routing_phrase(graph: CopilotStateGraph):
     assert resp.intent == AgentIntent.GENERAL_INQUIRY
     assert "Unassigned Shipments Report" in resp.response
     assert "SHP-003-NV" in resp.response
-    assert "Dispatch Planner" in resp.suggested_action
+    assert "Route Planner" in resp.suggested_action
 
 
 def test_copilot_kpi_dynamic_operational_state(graph: CopilotStateGraph):
