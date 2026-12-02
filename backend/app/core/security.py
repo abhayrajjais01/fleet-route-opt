@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any, List, Callable
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -143,7 +144,7 @@ def get_signed_in_user(
     if not email:
         raise credentials_exception
 
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter(func.lower(User.email) == email.strip().lower()).first()
     if not user:
         raise credentials_exception
     if payload.get("tv", 0) != (user.token_version or 0):
