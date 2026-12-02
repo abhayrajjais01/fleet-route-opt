@@ -65,3 +65,15 @@ export function droppedNote(dropped: { order: Shipment }[], cap: Capacity): stri
   const list = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
   return `Unticked ${list}: the ticked vehicles carry ${kgText(cap.kg)} and ${m3Text(cap.m3)} in total. Least urgent orders were taken off first; tick another vehicle to add them back.`
 }
+
+/** Short reason an unticked order can't be added now (for the greyed-out row), or null if it fits. */
+export function noRoomFor(order: Shipment, ticked: Shipment[], cap: Capacity): string | null {
+  if (!cap.vehicles) return null
+  if (order.weight_kg > cap.maxKg) return `Too heavy for the ticked vehicles (largest carries ${kgText(cap.maxKg)})`
+  if (order.volume_m3 > cap.maxM3) return `Too bulky for the ticked vehicles (largest holds ${m3Text(cap.maxM3)})`
+  const load = loadOf(ticked)
+  const kgLeft = Math.max(0, cap.kg - load.kg), m3Left = Math.max(0, cap.m3 - load.m3)
+  if (order.weight_kg > kgLeft) return `Won't fit: needs ${kgText(order.weight_kg)}, ${kgText(kgLeft)} left`
+  if (order.volume_m3 > m3Left) return `Won't fit: needs ${m3Text(order.volume_m3)}, ${m3Text(m3Left)} left`
+  return null
+}

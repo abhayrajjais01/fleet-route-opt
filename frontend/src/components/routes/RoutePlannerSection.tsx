@@ -15,7 +15,7 @@ import { MAX_HUB_REACH_KM, outsideReason, straightKm } from '../../lib/serviceAr
 import { usePolicyCitations, type PlanCheck } from '../../lib/policyChecks'
 import HazmatTag from '../common/HazmatTag'
 import RouteChecks from './RouteChecks'
-import { byUrgency, cannotAdd, capacityOf, droppedNote, fitOrders, loadOf } from '../../lib/loadFit'
+import { byUrgency, cannotAdd, capacityOf, droppedNote, fitOrders, loadOf, noRoomFor } from '../../lib/loadFit'
 import { inr, tripCost } from '../../lib/costs'
 import { downloadFile } from '../../lib/download'
 import { clock, estimateLeg, toMinutes, type LatLng } from '../../lib/geo'
@@ -458,15 +458,24 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
               <div className="px-1 pb-2">
                 {capacity.vehicles ? (() => {
                   const pct = Math.max(load.kg / capacity.kg, capacity.m3 ? load.m3 / capacity.m3 : 0)
+                  const waiting = candidates.filter(s => plannable(s) && !orderIds.has(s.id))
+                  const blocked = waiting.filter(s => noRoomFor(s, tickedOrders, capacity))
+                  const full = waiting.length > 0 && blocked.length === waiting.length
                   return (
                     <>
+                      {(full || pct > 0.9) && (
+                        <p className={`mb-1 text-[11px] font-semibold ${full ? 'text-red-700' : 'text-amber-700'}`}>
+                          {full ? `Full: ${blocked.length} order${blocked.length === 1 ? '' : 's'} greyed out. Untick an order or tick another vehicle to make room.`
+                            : `Nearly full: ${Math.round(capacity.kg - load.kg).toLocaleString('en-IN')} kg left${blocked.length ? `, ${blocked.length} order${blocked.length === 1 ? '' : 's'} won't fit` : ''}.`}
+                        </p>
+                      )}
                       <div className="flex justify-between text-[11px] text-slate-500 tabular-nums">
                         <span>Load {Math.round(load.kg).toLocaleString('en-IN')} of {capacity.kg.toLocaleString('en-IN')} kg</span>
                         <span>{load.m3.toFixed(1)} of {capacity.m3.toFixed(1)} m³</span>
                       </div>
                       <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="meter" aria-label="Load against the ticked vehicles' capacity"
                         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
-                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct * 100)}%`, background: pct > 0.9 ? '#d97706' : '#7c3aed' }} />
+                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct * 100)}%`, background: full ? '#dc2626' : pct > 0.9 ? '#d97706' : '#7c3aed' }} />
                       </div>
                     </>
                   )
@@ -479,18 +488,23 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
               const problem = locationProblem(s)
               const closer = problem ? null : closerHub(s)
               const focused = focusShipment?.id === s.id
+              // Full: an unticked order the ticked vehicles have no room for is greyed out and can't be ticked.
+              const noRoom = !problem && !orderIds.has(s.id) ? noRoomFor(s, tickedOrders, capacity) : null
+              const locked = !!problem || !!noRoom
               return (
                 <div key={s.id} ref={focused ? el => el?.scrollIntoView({ block: 'nearest' }) : undefined}
-                  className={`rounded-lg ${focused ? 'ring-2 ring-violet-300 bg-violet-50/50' : ''} ${s.hazard_class ? 'border-l-2 border-orange-400' : ''}`}>
-                  <label className={`flex items-start gap-2.5 px-2 py-2 rounded-lg ${problem ? 'opacity-70' : 'hover:bg-slate-50 cursor-pointer'}`}>
-                    <input type="checkbox" className="mt-1 accent-violet-600" checked={!problem && orderIds.has(s.id)} disabled={!!problem}
-                      aria-label={`Plan ${s.customer_name}`}
+                  className={`rounded-lg ${focused ? 'ring-2 ring-violet-300 bg-violet-50/50' : ''} ${s.hazard_class ? 'border-l-2 border-orange-400' : ''} ${noRoom ? 'bg-slate-100/80' : ''}`}>
+                  <label title={noRoom ? `${noRoom}. Untick another order or tick another vehicle to make room.` : undefined}
+                    className={`flex items-start gap-2.5 px-2 py-2 rounded-lg ${problem ? 'opacity-70' : noRoom ? 'opacity-45 grayscale cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}`}>
+                    <input type="checkbox" className="mt-1 accent-violet-600 disabled:cursor-not-allowed" checked={!locked && orderIds.has(s.id)} disabled={locked}
+                      aria-label={`Plan ${s.customer_name}`} aria-describedby={noRoom ? `noroom-${s.id}` : undefined}
                       onChange={e => toggleOrder(s, e.target.checked)} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm text-slate-900 truncate">{s.customer_name}</span>
                       <span className="block text-xs text-slate-500">{s.weight_kg} kg · {s.time_window_start}–{s.time_window_end}{s.priority === 'EXPRESS' || s.priority === 'HIGH' ? ` · ${s.priority.toLowerCase()}` : ''}</span>
                       {s.hazard_class && <span className="block mt-1"><HazmatTag hazardClass={s.hazard_class} /></span>}
                       {problem && <span role="alert" className="block mt-1 text-[11px] text-red-700">{problem}</span>}
+                      {noRoom && <span id={`noroom-${s.id}`} className="block mt-1 text-[11px] font-medium text-slate-600">{noRoom}</span>}
                     </span>
                   </label>
                   {closer && (
