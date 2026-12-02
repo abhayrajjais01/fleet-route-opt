@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react'
 import { API_BASE, checkApiHealth, fetchAuthToken } from './lib/api'
 import { CopilotCommandCenter } from './components/copilot/CopilotCommandCenter'
 import ErrorBoundary from './components/ErrorBoundary'
+import LicenceScanButton from './components/fleet/LicenceScanButton'
 import type { DispatchDecision } from './components/workflow/DispatchPlanner'
 import CopilotSlidingDrawer from './components/copilot/CopilotSlidingDrawer'
 import type { RouteDispatch } from './components/routes/RoutePlannerSection'
@@ -539,6 +540,7 @@ function FleetSection({ vehicles, drivers, hubs, users, onManageUsers, addAudit,
             <div className="grid grid-cols-2 gap-3"><Field label="Name"><input className={inputCls} value={df.full_name} onChange={e => setDf(p => ({ ...p, full_name: e.target.value }))} /></Field><Field label="Phone"><input className={inputCls} value={df.phone_number} onChange={e => setDf(p => ({ ...p, phone_number: e.target.value }))} /></Field></div>
             <div className="grid grid-cols-2 gap-3"><Field label="License No."><input className={inputCls} value={df.license_number} onChange={e => setDf(p => ({ ...p, license_number: e.target.value }))} /></Field>
               <Field label="License Type"><select className={selCls} value={df.license_type} onChange={e => setDf(p => ({ ...p, license_type: e.target.value as LicenseType }))}>{['CLASS_A', 'CLASS_B', 'COMMERCIAL'].map(t => <option key={t} value={t}>{t}</option>)}</select></Field></div>
+            {modal === 'add-d' && <LicenceScanButton onRead={f => setDf(p => ({ ...p, license_number: f.licenceNumber ?? p.license_number, full_name: p.full_name.trim() ? p.full_name : (f.name ?? p.full_name) }))} />}
             <div className="grid grid-cols-2 gap-3"><Field label="Status"><select className={selCls} value={df.status} onChange={e => setDf(p => ({ ...p, status: e.target.value as DriverStatus }))}>{['ON_DUTY', 'OFF_DUTY', 'ON_TRIP', 'RESTING'].map(s => <option key={s} value={s}>{s}</option>)}</select></Field><Field label="Max Hours/Day"><input type="number" className={inputCls} value={df.max_driving_hours_per_day} onChange={e => setDf(p => ({ ...p, max_driving_hours_per_day: +e.target.value }))} /></Field></div>
             <Field label="Hub"><select className={selCls} value={df.assigned_hub_id} onChange={e => setDf(p => ({ ...p, assigned_hub_id: +e.target.value }))}>{hubs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></Field>
             {fleetError && <p role="alert" className="text-xs text-red-600">{fleetError}</p>}
@@ -1390,6 +1392,7 @@ function UsersSection({ users, setUsers, drivers, setDrivers, hubs, addAudit, fl
                       <Field label="Licence number"><input className={inputCls} value={form.license_number} onChange={e => set({ license_number: e.target.value })} /></Field>
                       <Field label="Licence type"><select className={selCls} value={form.license_type} onChange={e => set({ license_type: e.target.value as LicenseType })}>{(['COMMERCIAL', 'CLASS_A', 'CLASS_B'] as const).map(t => <option key={t}>{t}</option>)}</select></Field>
                     </div>
+                    {modal === 'add' && <LicenceScanButton onRead={f => set({ license_number: f.licenceNumber ?? form.license_number, ...(form.full_name.trim() || !f.name ? {} : { full_name: f.name }) })} />}
                     <div className="grid grid-cols-3 gap-3">
                       <Field label="Phone"><input className={inputCls} value={form.phone_number} onChange={e => set({ phone_number: e.target.value })} /></Field>
                       <Field label="Hub"><select className={selCls} value={form.assigned_hub_id} onChange={e => set({ assigned_hub_id: Number(e.target.value) })}>{hubs.map(h => <option key={h.id} value={h.id}>{h.code}</option>)}</select></Field>
