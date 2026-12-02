@@ -10,7 +10,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AuditEntry, Driver, Hub, Shipment, User, Vehicle } from '../../lib/types'
 import { appAccess } from '../../lib/driverAccess'
-import { endorsementProblem, hazardClasses } from '../../lib/hazmat'
+import { endorsementProblem, hazardClasses, hazardLabel, segregationConflict } from '../../lib/hazmat'
+import { MAX_HUB_REACH_KM, outsideReason, straightKm } from '../../lib/serviceArea'
+import { usePolicyCitations, type PlanCheck } from '../../lib/policyChecks'
+import HazmatTag from '../common/HazmatTag'
+import RouteChecks from './RouteChecks'
 import { inr, tripCost } from '../../lib/costs'
 import { downloadFile } from '../../lib/download'
 import { clock, estimateLeg, toMinutes, type LatLng } from '../../lib/geo'
@@ -69,10 +73,14 @@ function localEvaluate(hub: Hub, v: Vehicle, driver: Driver | null, stops: Shipm
 
 const fmtDur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m` : `${Math.round(m)} min`)
 
-export default function RoutePlannerSection({ hubs, vehicles, drivers, users, shipments, onAddShipments, onDispatchRoutes, addAudit, onOpenTracking, authToken }: {
+export default function RoutePlannerSection({ hubs, vehicles, drivers, users, shipments, onAddShipments, onDispatchRoutes, onMoveToHub, addAudit, onOpenTracking, authToken, focusShipment }: {
   authToken: string | null
   hubs: Hub[]; vehicles: Vehicle[]; drivers: Driver[]; users: User[]; shipments: Shipment[]
+  /** Open on this order's hub with the order highlighted (e.g. right after it was created). */
+  focusShipment?: Shipment | null
   onAddShipments: (s: Shipment[]) => Promise<string | null>
+  /** Move an order to another hub (it is closer to that one). */
+  onMoveToHub: (shipmentId: number, hubId: number) => Promise<string | null>
   onDispatchRoutes: (r: RouteDispatch[]) => Promise<string | null>
   addAudit: (a: Omit<AuditEntry, 'id' | 'timestamp'>) => void
   onOpenTracking: () => void
@@ -81,10 +89,30 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
     const open = (h: Hub) => shipments.filter(s => s.hub_id === h.id && OPEN_STATUSES.includes(s.status)).length
     return [...hubs].sort((a, b) => open(b) - open(a))[0]?.id ?? hubs[0]?.id
   }, []) // initial choice only
-  const [hubId, setHubId] = useState<number>(busiestHub)
+  const [hubId, setHubId] = useState<number>(focusShipment?.hub_id ?? busiestHub)
+  useEffect(() => { if (focusShipment) setHubId(focusShipment.hub_id) }, [focusShipment?.id])
+  const policies = usePolicyCitations()
+  const [moving, setMoving] = useState<number | null>(null)
   const [departure, setDeparture] = useState('08:30')
   const hub = hubs.find(h => h.id === hubId)!
   const candidates = shipments.filter(s => s.hub_id === hubId && OPEN_STATUSES.includes(s.status) && Number.isFinite(s.latitude) && Number.isFinite(s.longitude))
+  const reachKm = (s: Shipment, h: Hub = hub) => straightKm([h.latitude, h.longitude], [s.latitude!, s.longitude!])
+  /** A location that can't be a delivery from this hub: outside India, or hundreds of km away (swapped or mistyped). */
+  const locationProblem = (s: Shipment): string | null =>
+    outsideReason(s.latitude, s.longitude, 'The delivery location')
+      ?? (reachKm(s) > MAX_HUB_REACH_KM ? `${Math.round(reachKm(s)).toLocaleString('en-IN')} km from ${hub.name}: the location looks wrong. Fix it in Shipments.` : null)
+  /** Another hub that is clearly nearer to this order, if any. */
+  const closerHub = (s: Shipment): { hub: Hub; km: number; here: number } | null => {
+    const here = reachKm(s)
+    let best: { hub: Hub; km: number } | null = null
+    for (const h of hubs) {
+      if (h.id === hubId) continue
+      const km = reachKm(s, h)
+      if (km + 5 < here && km <= MAX_HUB_REACH_KM && (!best || km < best.km)) best = { hub: h, km }
+    }
+    return best ? { ...best, here } : null
+  }
+  const plannable = (s: Shipment) => !locationProblem(s)
   const hubVehicles = vehicles.filter(v => v.assigned_hub_id === hubId && v.current_status !== 'MAINTENANCE' && v.current_status !== 'DECOMMISSIONED')
   const [orderIds, setOrderIds] = useState<Set<number>>(new Set())
   const [vehicleIds, setVehicleIds] = useState<Set<number>>(new Set())
@@ -101,7 +129,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
 
   // Reset selections when the hub changes: all open orders, all free vehicles.
   useEffect(() => {
-    setOrderIds(new Set(candidates.map(s => s.id)))
+    setOrderIds(new Set(candidates.filter(plannable).map(s => s.id)))
     setVehicleIds(new Set(hubVehicles.filter(v => v.current_status === 'AVAILABLE').map(v => v.id)))
     setDriverIds(new Set(drivers.filter(d => d.assigned_hub_id === hubId && defaultOn(d)).map(d => d.id)))
     setPlan(null); setUnassigned({}); setStats(null); setError(null); setDispatched(false)
@@ -120,7 +148,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
   }, [driverKey, hubId])
   // Newly added sample orders join the selection.
   const candidateKey = candidates.map(s => s.id).join()
-  useEffect(() => { setOrderIds(prev => new Set([...prev, ...candidates.filter(s => !plan?.some(r => r.stops.includes(s))).map(s => s.id)])) }, [candidateKey])
+  useEffect(() => { setOrderIds(prev => new Set([...prev, ...candidates.filter(s => plannable(s) && !plan?.some(r => r.stops.includes(s))).map(s => s.id)])) }, [candidateKey])
 
   const hubPoint = { id: `hub-${hub.id}`, latitude: hub.latitude, longitude: hub.longitude }
   const hubDrivers = drivers.filter(d => d.assigned_hub_id === hubId)
@@ -310,15 +338,49 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
   const routesForMap: PlanMapRoute[] = (plan ?? []).filter(r => r.stops.length).map((r, i) => ({
     id: String(r.vehicle.id), label: r.vehicle.plate_number, color: ROUTE_COLORS[i % ROUTE_COLORS.length],
     stops: r.stops.map((s, j) => ({ id: String(s.id), name: s.customer_name, lat: s.latitude!, lon: s.longitude!, window: `${s.time_window_start}–${s.time_window_end}`,
-      eta: r.evaluation?.stops[j]?.arrival, late: (r.evaluation?.stops[j]?.minutes_late ?? 0) > 0 })),
+      eta: r.evaluation?.stops[j]?.arrival, late: (r.evaluation?.stops[j]?.minutes_late ?? 0) > 0, hazmat: hazardLabel(s.hazard_class) })),
   }))
   const planned = new Set((plan ?? []).flatMap(r => r.stops.map(s => s.id)))
   const pendingForMap = candidates.filter(s => orderIds.has(s.id) && !planned.has(s.id))
-    .map(s => ({ id: String(s.id), name: s.customer_name, lat: s.latitude!, lon: s.longitude!, window: `${s.time_window_start}–${s.time_window_end}` }))
+    .map(s => ({ id: String(s.id), name: s.customer_name, lat: s.latitude!, lon: s.longitude!, window: `${s.time_window_start}–${s.time_window_end}`, hazmat: hazardLabel(s.hazard_class) }))
   const blockers = (plan ?? []).filter(r => r.stops.length).flatMap(r => [
     ...(!r.driver ? [`${r.vehicle.plate_number} has no driver on duty`] : []),
     ...(r.evaluation?.violations.filter(v => !v.includes('after its window')) ?? []).map(v => `${r.vehicle.plate_number}: ${v}`),
   ])
+  /** The route's checks, each tied to the SOP that governs it (shown with its passage in RouteChecks). */
+  function checksFor(r: PlanRoute): PlanCheck[] {
+    const ev = r.evaluation, v = r.vehicle, d = r.driver
+    const limit = (d?.max_driving_hours_per_day ?? 10) * 60
+    const late = ev ? ev.stops.filter(e => e.minutes_late > 0) : []
+    const lateUrgent = late.filter(e => { const s = r.stops.find(x => String(x.id) === e.stop_id); return s?.priority === 'EXPRESS' || s?.priority === 'HIGH' })
+    const tight = ev ? ev.stops.filter(e => e.sla === 'AT_RISK').length : 0
+    const classes = hazardClasses(r.stops)
+    const clash = segregationConflict(r.stops.map(s => s.hazard_class))
+    return [
+      { key: 'capacity', title: 'Fits the vehicle',
+        verdict: !ev ? 'warn' : ev.utilisation > 1 ? 'fail' : ev.utilisation > 0.9 ? 'warn' : 'pass',
+        detail: ev ? `${Math.round(ev.load_kg)} of ${v.max_payload_kg} kg, ${ev.load_m3.toFixed(1)} of ${v.max_volume_m3} m³ (${Math.round(ev.utilisation * 100)}% full)` : 'Calculating…' },
+      { key: 'hours', title: 'Driver has the hours',
+        verdict: !d ? 'fail' : !ev ? 'warn' : ev.duration_min > limit ? 'fail' : ev.duration_min > limit * 0.8 ? 'warn' : 'pass',
+        detail: !d ? 'No driver chosen for this route' : ev ? `${fmtDur(ev.duration_min)} round trip; ${d.full_name}'s limit is ${d.max_driving_hours_per_day}h a day` : 'Calculating…' },
+      { key: 'window', title: 'Arrives inside the delivery windows',
+        verdict: lateUrgent.length ? 'fail' : late.length || tight ? 'warn' : 'pass',
+        detail: late.length ? `${late.length} stop${late.length === 1 ? '' : 's'} late${lateUrgent.length ? `, ${lateUrgent.length} of them express or high priority` : ''}: leave earlier or move stops`
+          : tight ? `All on time; ${tight} with under 15 minutes to spare` : `All ${r.stops.length} stops arrive inside their windows` },
+      { key: 'readiness', title: 'Vehicle is ready',
+        verdict: v.current_status === 'MAINTENANCE' || v.current_status === 'DECOMMISSIONED' ? 'fail' : v.current_status === 'IN_TRANSIT' || v.fuel_pct < 25 ? 'warn' : 'pass',
+        detail: v.current_status === 'MAINTENANCE' ? 'In maintenance' : v.current_status === 'IN_TRANSIT' ? 'On a trip now: this run starts after it returns'
+          : `Fuel ${v.fuel_pct}%${ev ? `, needs about ${(ev.distance_km / v.fuel_efficiency_kpl).toFixed(1)} L` : ''}` },
+      { key: 'hazmat', title: 'Dangerous goods handled safely',
+        verdict: !classes.length ? 'pass' : clash || !d || !d.hazmat_endorsed ? 'fail' : 'pass',
+        detail: !classes.length ? 'No dangerous goods on this route'
+          : clash ? clash
+          : !d ? `${classes.map(c => hazardLabel(c)).join(', ')} on board: choose a hazmat-endorsed driver`
+          : !d.hazmat_endorsed ? `${d.full_name} has no hazmat endorsement for ${classes.map(c => hazardLabel(c)).join(', ')}`
+          : `${classes.map(c => hazardLabel(c)).join(', ')} on board; ${d.full_name} is endorsed. Placards required, handle with care.` },
+    ]
+  }
+
   const lateCount = (plan ?? []).reduce((n, r) => n + (r.evaluation?.stops.filter(e => e.minutes_late > 0).length ?? 0), 0)
   const explainRoute = explainFor !== null && plan ? plan[explainFor] : null
 
@@ -350,16 +412,37 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
               <button onClick={addSamples} className="text-xs font-medium text-violet-700 hover:text-violet-900">+ Add sample orders</button>
             </div>
             {candidates.length === 0 && <p className="px-1 text-sm text-slate-500">No open orders at this hub. Add sample orders to try the planner.</p>}
-            {candidates.map(s => (
-              <label key={s.id} className="flex items-start gap-2.5 px-2 py-2 rounded-lg hover:bg-slate-50 cursor-pointer">
-                <input type="checkbox" className="mt-1 accent-violet-600" checked={orderIds.has(s.id)}
-                  onChange={e => setOrderIds(prev => { const n = new Set(prev); e.target.checked ? n.add(s.id) : n.delete(s.id); return n })} />
-                <span className="min-w-0">
-                  <span className="block text-sm text-slate-900 truncate">{s.customer_name}</span>
-                  <span className="block text-xs text-slate-500">{s.weight_kg} kg · {s.time_window_start}–{s.time_window_end}{s.priority === 'EXPRESS' || s.priority === 'HIGH' ? ` · ${s.priority.toLowerCase()}` : ''}</span>
-                </span>
-              </label>
-            ))}
+            {[...candidates].sort((a, b) => Number(!!b.hazard_class) - Number(!!a.hazard_class)).map(s => {
+              const problem = locationProblem(s)
+              const closer = problem ? null : closerHub(s)
+              const focused = focusShipment?.id === s.id
+              return (
+                <div key={s.id} ref={focused ? el => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                  className={`rounded-lg ${focused ? 'ring-2 ring-violet-300 bg-violet-50/50' : ''} ${s.hazard_class ? 'border-l-2 border-orange-400' : ''}`}>
+                  <label className={`flex items-start gap-2.5 px-2 py-2 rounded-lg ${problem ? 'opacity-70' : 'hover:bg-slate-50 cursor-pointer'}`}>
+                    <input type="checkbox" className="mt-1 accent-violet-600" checked={!problem && orderIds.has(s.id)} disabled={!!problem}
+                      aria-label={`Plan ${s.customer_name}`}
+                      onChange={e => setOrderIds(prev => { const n = new Set(prev); e.target.checked ? n.add(s.id) : n.delete(s.id); return n })} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm text-slate-900 truncate">{s.customer_name}</span>
+                      <span className="block text-xs text-slate-500">{s.weight_kg} kg · {s.time_window_start}–{s.time_window_end}{s.priority === 'EXPRESS' || s.priority === 'HIGH' ? ` · ${s.priority.toLowerCase()}` : ''}</span>
+                      {s.hazard_class && <span className="block mt-1"><HazmatTag hazardClass={s.hazard_class} /></span>}
+                      {problem && <span role="alert" className="block mt-1 text-[11px] text-red-700">{problem}</span>}
+                    </span>
+                  </label>
+                  {closer && (
+                    <div className="flex items-center gap-2 px-2 pb-2 pl-8 text-[11px] text-amber-800">
+                      <span className="flex-1">Closer to {closer.hub.name} (about {Math.round(closer.km)} km vs {Math.round(closer.here)} km)</span>
+                      <button type="button" disabled={moving === s.id || dispatched}
+                        onClick={async () => { setMoving(s.id); const err = await onMoveToHub(s.id, closer.hub.id); setMoving(null); if (err) setError(err) }}
+                        className="shrink-0 rounded-md border border-amber-300 bg-white px-2 py-0.5 font-medium hover:bg-amber-50 disabled:opacity-50">
+                        {moving === s.id ? 'Moving…' : `Move to ${closer.hub.code}`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </section>
           <section>
             <p className="text-xs font-semibold text-slate-500 px-1 mb-1">Vehicles · {hubVehicles.length}</p>
@@ -484,6 +567,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
                     </>
                   )}
                 </div>
+                <RouteChecks key={`${r.vehicle.id}-${r.driver?.id ?? ''}-${r.stops.map(x => x.id).join()}`} checks={checksFor(r)} policies={policies} />
                 <ol>
                   {r.stops.map((s, si) => {
                     const e = r.evaluation?.stops[si]
@@ -496,7 +580,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
                         <span className="text-slate-300 text-xs select-none" aria-hidden>⋮⋮</span>
                         <span className="w-5 text-xs font-semibold text-slate-500 tabular-nums">{si + 1}</span>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm text-slate-900 truncate">{s.customer_name}</p>
+                          <p className="text-sm text-slate-900 truncate flex items-center gap-1.5">{s.customer_name}{s.hazard_class && <HazmatTag hazardClass={s.hazard_class} compact />}</p>
                           <p className="text-xs text-slate-500">window {s.time_window_start}–{s.time_window_end}{e && e.wait_min >= 10 ? ` · waits ${Math.round(e.wait_min)} min` : ''}</p>
                         </div>
                         <div className="text-right">

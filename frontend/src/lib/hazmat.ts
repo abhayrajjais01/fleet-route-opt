@@ -27,3 +27,19 @@ export const hazardClasses = (stops: Shipment[]) => [...new Set(stops.map(s => n
 export function endorsementProblem(d: Driver, stops: Shipment[]): string | null {
   return hazardClasses(stops).length && !d.hazmat_endorsed ? 'no hazmat endorsement' : null
 }
+
+/** What each UN dangerous-goods class is, in words a dispatcher and driver use. */
+const CLASS_NAMES: Record<string, string> = {
+  '1': 'Explosive', '2': 'Gas', '2.1': 'Flammable gas', '2.2': 'Non-flammable gas', '2.3': 'Toxic gas',
+  '3': 'Flammable liquid', '4': 'Flammable solid', '4.1': 'Flammable solid', '4.2': 'Spontaneously combustible', '4.3': 'Dangerous when wet',
+  '5': 'Oxidiser', '5.1': 'Oxidiser', '5.2': 'Organic peroxide', '6': 'Toxic', '6.1': 'Toxic', '6.2': 'Infectious',
+  '7': 'Radioactive', '8': 'Corrosive', '9': 'Miscellaneous dangerous goods',
+}
+
+/** "Class 3 · Flammable liquid", or null for ordinary cargo. */
+export function hazardLabel(c?: string | null): string | null {
+  const v = (c ?? '').trim()
+  if (!v) return null
+  const name = CLASS_NAMES[v] ?? CLASS_NAMES[v.split('.')[0]]
+  return `Class ${v}${name ? ` · ${name}` : ''}`
+}
