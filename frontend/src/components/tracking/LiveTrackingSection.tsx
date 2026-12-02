@@ -438,7 +438,7 @@ export default function LiveTrackingSection({
                 <p>No trips dispatched yet.</p>
                 {onOpenPlanner && (
                   <button onClick={onOpenPlanner} className="mt-2 text-xs font-medium text-blue-600 hover:underline">
-                    Open Dispatch Planner
+                    Open Route Planner
                   </button>
                 )}
               </div>

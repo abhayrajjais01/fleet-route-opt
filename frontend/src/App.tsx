@@ -3,7 +3,8 @@ import { API_BASE, checkApiHealth, fetchAuthToken } from './lib/api'
 import { CopilotCommandCenter } from './components/copilot/CopilotCommandCenter'
 import ErrorBoundary from './components/ErrorBoundary'
 import LicenceScanButton from './components/fleet/LicenceScanButton'
-import type { DispatchDecision } from './components/workflow/DispatchPlanner'
+import HazmatTag from './components/common/HazmatTag'
+import { hazardLabel } from './lib/hazmat'
 import CopilotSlidingDrawer from './components/copilot/CopilotSlidingDrawer'
 import type { RouteDispatch } from './components/routes/RoutePlannerSection'
 import AuditCompliancePanel from './components/audit/AuditCompliancePanel'
@@ -23,7 +24,6 @@ import type { UserRole, VehicleType, VehicleStatus, DriverStatus, LicenseType, S
 // Week 15 (Track B): sections load on first visit, so the first screen ships without the maps, charts and planners.
 const ComplianceInspector = lazy(() => import('./components/compliance/ComplianceInspector'))
 const LiveTrackingSection = lazy(() => import('./components/tracking/LiveTrackingSection'))
-const DispatchPlanner = lazy(() => import('./components/workflow/DispatchPlanner'))
 const NetworkMapSection = lazy(() => import('./components/map/NetworkMapSection'))
 const LocationPicker = lazy(() => import('./components/map/LocationPicker'))
 const MobileDriverCockpit = lazy(() => import('./components/driver/MobileDriverCockpit'))
@@ -152,7 +152,7 @@ function CopilotDashboard({ vehicles, drivers, shipments, hubs, audit, setSectio
     const lines = [
       `• **${active.length} shipments** are dispatched${express.length ? `, ${express.length} of them EXPRESS` : ''}`,
       ...maintenance.map(v => `• **${v.plate_number}** (${v.name}) is in maintenance`),
-      ...unassigned.map(s => `• **${s.tracking_number}** (${s.weight_kg} kg, ${s.customer_name}) is UNASSIGNED: open the Dispatch Planner to plan it`),
+      ...unassigned.map(s => `• **${s.tracking_number}** (${s.weight_kg} kg, ${s.customer_name}) is UNASSIGNED: open the Route Planner to plan it`),
     ]
     return [{ id: '0', sender: 'assistant', content: `Good morning. I'm your Fleet AI Copilot. Here's what needs your attention right now:\n\n${lines.join('\n')}\n\nAsk me anything or use the quick actions below.`, timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]
   })
@@ -180,7 +180,7 @@ function CopilotDashboard({ vehicles, drivers, shipments, hubs, audit, setSectio
 
     if (ql.includes('unassigned') || ql.includes('pending')) {
       if (unassigned.length === 0) return '✅ All shipments are currently assigned or in transit. No action needed.'
-      return `**${unassigned.length} unassigned shipment${unassigned.length > 1 ? 's' : ''}** need dispatch:\n\n${unassigned.map(s => `• **${s.tracking_number}** — ${s.customer_name}, ${s.weight_kg}kg, ${s.priority} priority`).join('\n')}\n\nGo to **Shipments** and click "AI Workflow" on any to auto-generate a dispatch plan.`
+      return `**${unassigned.length} unassigned shipment${unassigned.length > 1 ? 's' : ''}** need dispatch:\n\n${unassigned.map(s => `• **${s.tracking_number}** — ${s.customer_name}, ${s.weight_kg}kg, ${s.priority} priority`).join('\n')}\n\nOpen the **Route Planner** to plan them: tick the orders and trucks, then *Optimize*.`
     }
     if (ql.includes('vehicle') || ql.includes('fleet') || ql.includes('available')) {
       return `**Fleet Status Right Now:**\n\n✅ Available (${avail.length}): ${avail.map(v => `${v.name} (${v.plate_number})`).join(', ') || 'None'}\n🔵 In Transit: ${vehicles.filter(v => v.current_status === 'IN_TRANSIT').map(v => v.plate_number).join(', ') || 'None'}\n🔴 Maintenance: ${vehicles.filter(v => v.current_status === 'MAINTENANCE').map(v => v.plate_number).join(', ') || 'None'}\n\nTotal capacity available: **${avail.reduce((s, v) => s + v.max_payload_kg, 0).toLocaleString()} kg**`
@@ -191,11 +191,11 @@ function CopilotDashboard({ vehicles, drivers, shipments, hubs, audit, setSectio
     if (ql.includes('sla') || ql.includes('risk') || ql.includes('window')) {
       const express = shipments.filter(s => s.priority === 'EXPRESS' && s.status !== 'DELIVERED')
       return express.length > 0
-        ? `**⚠ SLA Risk Report:**\n\n${express.map(s => `• **${s.tracking_number}** (${s.customer_name}) — EXPRESS, window ${s.time_window_start}–${s.time_window_end}, status: ${s.status}`).join('\n')}\n\nRecommend immediate VRPTW re-optimization for express shipments. Go to Shipments → AI Workflow to trigger.`
+        ? `**⚠ SLA Risk Report:**\n\n${express.map(s => `• **${s.tracking_number}** (${s.customer_name}) — EXPRESS, window ${s.time_window_start}–${s.time_window_end}, status: ${s.status}`).join('\n')}\n\nRecommend re-optimizing the express shipments in the **Route Planner** first.`
         : '✅ **No SLA risks detected.** All express shipments are on track for delivery within their time windows.'
     }
     if (ql.includes('optim') || ql.includes('vrptw') || ql.includes('route')) {
-      return `**VRPTW Optimization Report:**\n\n• Running Clarke-Wright Savings + 2-opt for ${hubs.length} hubs\n• **${avail.length} vehicles** eligible for dispatch\n• **${unassigned.length} shipments** need routing\n\nThe Route Planner shows the km saved against one trip per customer once it has run.\n\nGo to **Shipments** and click "AI Workflow" per shipment to trigger the optimizer with full node canvas.`
+      return `**VRPTW Optimization Report:**\n\n• Running Clarke-Wright Savings + 2-opt for ${hubs.length} hubs\n• **${avail.length} vehicles** eligible for dispatch\n• **${unassigned.length} shipments** need routing\n\nThe Route Planner shows the km saved against one trip per customer once it has run.\n\nOpen the **Route Planner** and press *Optimize* to build the routes.`
     }
     if (ql.includes('kpi') || ql.includes('summary') || ql.includes('performance')) {
       const ok = deliverySuccess(shipments)
@@ -244,7 +244,7 @@ function CopilotDashboard({ vehicles, drivers, shipments, hubs, audit, setSectio
           </div>
         ))}
         <div className="flex flex-col gap-2 justify-center">
-          <button onClick={() => setSection('workflow')} className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold rounded-lg shadow-sm">Plan dispatch</button>
+          <button onClick={() => setSection('routes')} className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold rounded-lg shadow-sm">Plan routes</button>
           <button onClick={() => setSection('shipments')} className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg">+ New shipment</button>
         </div>
       </div>
@@ -630,7 +630,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
       setSaving(true)
       try {
         const ns = await actions.save({ ...form, tracking_number: form.tracking_number.trim() })
-        addAudit({ actor_name: activeRole || 'Admin', action_type: 'ASSET_CREATED', entity_type: 'SHIPMENT', entity_id: ns.id, details: `New shipment: ${ns.tracking_number} — AI workflow auto-triggered` })
+        addAudit({ actor_name: activeRole || 'Admin', action_type: 'ASSET_CREATED', entity_type: 'SHIPMENT', entity_id: ns.id, details: `New shipment: ${ns.tracking_number}, opened in the Route Planner` })
         setJustAdded(ns.id)
         setModal(null); setForm(blank)
         setTimeout(() => onTriggerWorkflow(ns), 400)
@@ -966,7 +966,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
           </button>
           <button onClick={() => { setForm(blank); setModal('add') }} className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition-colors shadow-sm shadow-blue-200">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3.5 h-3.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-            New Shipment → AI Workflow
+            New Shipment
           </button>
         </div>
       </div>
@@ -977,7 +977,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
             {filt.map(s => (
               <tr key={s.id} className={`hover:bg-slate-50 group transition-colors ${justAdded === s.id ? 'bg-blue-50' : ''}`}>
                 <td className="px-4 py-3 whitespace-nowrap font-mono font-bold text-blue-700">{s.tracking_number}</td>
-                <td className="px-4 py-3 font-medium text-slate-800">{s.customer_name}</td>
+                <td className="px-4 py-3 font-medium text-slate-800">{s.customer_name}{s.hazard_class && <span className="block mt-1"><HazmatTag hazardClass={s.hazard_class} compact /></span>}</td>
                 <td className="px-4 py-3 text-slate-500 max-w-[150px] truncate">{s.destination_address}</td>
                 <td className="px-4 py-3 whitespace-nowrap font-mono text-slate-600">{s.weight_kg}kg</td>
                 <td className="px-4 py-3"><Badge s={s.priority} /></td>
@@ -986,7 +986,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
                 <td className="px-4 py-3 text-slate-500">{hubs.find(h => h.id === s.hub_id)?.code ?? '—'}</td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity">
-                    <button onClick={() => onTriggerWorkflow(s)} className="text-violet-600 hover:text-violet-800 font-bold text-[11px] whitespace-nowrap">🤖 AI Workflow</button>
+                    <button onClick={() => onTriggerWorkflow(s)} className="text-violet-600 hover:text-violet-800 font-bold text-[11px] whitespace-nowrap">🤖 Plan route</button>
                     {NEXT[s.status] && <button onClick={() => advanceFSM(s)} title={`Mark ${NEXT[s.status]!.replace('_', ' ').toLowerCase()}`} className="text-emerald-600 hover:text-emerald-800 font-medium">→</button>}
                     {actions.online && ['ASSIGNED', 'IN_TRANSIT', 'ARRIVED'].includes(s.status) && <button onClick={() => showCode(s)} className="text-slate-600 font-medium whitespace-nowrap">Delivery code</button>}
                     {actions.online && s.status === 'DELIVERED' && <button onClick={() => attempt(() => actions.receipt(s))} className="text-violet-600 font-medium">Receipt</button>}
@@ -1095,7 +1095,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
       )}
 
       {(modal === 'add' || modal === 'edit') && (
-        <Modal title={modal === 'add' ? '+ New Shipment — Copilot will auto-analyze' : 'Edit Shipment'} onClose={() => { setModal(null); setFormError('') }}>
+        <Modal title={modal === 'add' ? '+ New Shipment' : 'Edit Shipment'} onClose={() => { setModal(null); setFormError('') }}>
           <div className="space-y-3">
             {formError && (
               <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 font-semibold">
@@ -1118,9 +1118,9 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
             <div className="grid grid-cols-2 gap-3"><Field label="Window Start"><input className={inputCls} value={form.time_window_start} onChange={e => setForm(p => ({ ...p, time_window_start: e.target.value }))} /></Field><Field label="Window End"><input className={inputCls} value={form.time_window_end} onChange={e => setForm(p => ({ ...p, time_window_end: e.target.value }))} /></Field></div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Hub"><select className={selCls} value={form.hub_id} onChange={e => setForm(p => ({ ...p, hub_id: +e.target.value }))}>{hubs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></Field>
-              <Field label="Hazard class"><select className={selCls} value={form.hazard_class ?? ''} onChange={e => setForm(p => ({ ...p, hazard_class: e.target.value || null }))}><option value="">Not hazardous</option>{['1', '2', '3', '4.1', '4.2', '4.3', '5.1', '5.2', '6.1', '6.2', '7', '8', '9'].map(c => <option key={c} value={c}>Class {c}</option>)}</select></Field>
+              <Field label="Hazard class"><select className={selCls} value={form.hazard_class ?? ''} onChange={e => setForm(p => ({ ...p, hazard_class: e.target.value || null }))}><option value="">Not hazardous</option>{['1', '2', '3', '4.1', '4.2', '4.3', '5.1', '5.2', '6.1', '6.2', '7', '8', '9'].map(c => <option key={c} value={c}>{hazardLabel(c)}</option>)}</select></Field>
             </div>
-            {modal === 'add' && <p className="text-[11px] text-violet-600 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2">🤖 After saving, Copilot will automatically generate a workflow — driver, vehicle, route, and compliance checks.</p>}
+            {modal === 'add' && <p className="text-[11px] text-violet-600 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2">After saving, the order opens in the Route Planner on its hub, ready to plan with the checks (capacity, driver hours, windows, dangerous goods).</p>}
             <div className="flex justify-end gap-2 pt-2"><button onClick={() => setModal(null)} className="px-4 py-2 text-sm border border-slate-200 rounded-lg text-slate-600">Cancel</button><button onClick={save} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg font-semibold disabled:opacity-50">{saving ? 'Saving…' : modal === 'add' ? 'Save & Analyze →' : 'Save'}</button></div>
           </div>
         </Modal>
@@ -1449,7 +1449,6 @@ function UsersSection({ users, setUsers, drivers, setDrivers, hubs, addAudit, fl
 const ALL_NAV: { id: AdminSection; label: string; group: 'Operations' | 'Assets & policy' | 'Governance'; path: string; roles: UserRole[] }[] = [
   { id: 'dashboard', label: 'AI Command', group: 'Operations', path: 'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z', roles: ['ADMIN', 'FLEET_MANAGER', 'DISPATCHER'] },
   { id: 'shipments', label: 'Shipments', group: 'Operations', path: 'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z', roles: ['ADMIN', 'DISPATCHER'] },
-  { id: 'workflow', label: 'Dispatch Planner', group: 'Operations', path: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5', roles: ['ADMIN', 'DISPATCHER'] },
   { id: 'routes', label: 'Route Planner', group: 'Operations', path: 'M3 17l6-6 4 4 8-8M14 7h7v7', roles: ['ADMIN', 'FLEET_MANAGER', 'DISPATCHER'] },
   { id: 'tracking', label: 'Live Tracking', group: 'Operations', path: 'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', roles: ['ADMIN', 'FLEET_MANAGER', 'DISPATCHER', 'DRIVER'] },
   { id: 'map', label: 'Network Map', group: 'Operations', path: 'M9 20l-5.447-2.724A1 1 0 0 1 3 16.382V5.618a1 1 0 0 1 1.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0 0 21 18.382V7.618a1 1 0 0 0-.553-.894L15 4m0 13V4m0 0L9 7', roles: ['ADMIN', 'FLEET_MANAGER', 'DISPATCHER'] },
@@ -1528,7 +1527,7 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
   const [shipments, setShipments] = useState<Shipment[]>(INIT_SHIPMENTS)
   const [users, setUsers] = useState<User[]>(INIT_USERS)
   const [audit, setAudit] = useState<AuditEntry[]>(INIT_AUDIT)
-  const [workflowShipment, setWorkflowShipment] = useState<Shipment | null>(null)
+  const [plannerFocus, setPlannerFocus] = useState<Shipment | null>(null)
   // The token is stored with the role it was issued for, and only handed out while that role is active.
   // Child components run their effects before this one, so clearing it in an effect alone is too late.
   const [auth, setAuth] = useState<{ role: UserRole; token: string | null } | null>(null)
@@ -1693,15 +1692,6 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
   async function tryPlan(next: PlanState, reason: string): Promise<string | null> {
     try { await commitPlan(next, reason); return null } catch (e) { return saveError(e) }
   }
-  // Dispatch Planner approval: lock the plan onto the shipment, vehicle and driver (Live Tracking picks it up).
-  function dispatch(d: DispatchDecision): Promise<string | null> {
-    return tryPlan({
-      shipments: shipments.map(s => s.id === d.shipmentId ? { ...s, status: 'ASSIGNED', assigned_vehicle_id: d.vehicleId, dispatch_time: d.departure, route_sequence: null } : s),
-      vehicles: vehicles.map(v => v.id === d.vehicleId ? { ...v, current_status: 'IN_TRANSIT' } : v),
-      drivers: drivers.map(crew(d.driverId, d.vehicleId)),
-    }, `Dispatched from the Dispatch Planner, leaving ${d.departure}`)
-  }
-
   // Route Planner approval: every stop gets its vehicle, departure and position in the approved sequence.
   function dispatchRoutes(routes: RouteDispatch[]): Promise<string | null> {
     const seq = new Map(routes.flatMap(r => r.shipmentIds.map((id, i) => [id, { r, i }] as const)))
@@ -1724,9 +1714,21 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
     return held ? `Not dispatched: ${held}.` : undefined
   }
 
+  // A new or chosen order opens the Route Planner on its hub, with the order highlighted.
   function triggerWorkflow(s: Shipment) {
-    setWorkflowShipment(s)
-    setSection('workflow')
+    setPlannerFocus(s)
+    setSection('routes')
+  }
+
+  // The Route Planner suggests a closer hub for an order: move it there (an ordinary order edit, audited by the server).
+  async function moveToHub(shipmentId: number, hubId: number): Promise<string | null> {
+    const s = shipments.find(x => x.id === shipmentId)
+    if (!s) return 'That order no longer exists.'
+    try {
+      const { id: _id, ...order } = s
+      await shipmentActions.save({ ...order, hub_id: hubId }, s.id)
+      return null
+    } catch (e) { return saveError(e) }
   }
 
   const unassigned = shipments.filter(s => s.status === 'UNASSIGNED').length
@@ -1821,7 +1823,7 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
           </div>
           <div className="flex-1" />
           {unassigned > 0 && activeRole !== 'DRIVER' && (
-            <button onClick={() => setSection('workflow')} className="hidden xl:flex whitespace-nowrap items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100">
+            <button onClick={() => setSection('routes')} className="hidden xl:flex whitespace-nowrap items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />{unassigned} unassigned · plan now
             </button>
           )}
@@ -1904,11 +1906,10 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
           <Suspense fallback={<SectionLoading />}>
           {section === 'dashboard' && <CopilotCommandCenter vehicles={vehicles} drivers={drivers} shipments={shipments} hubs={hubs} audit={audit} setSection={setSection} activeRole={activeRole} authToken={authToken} />}
           {section === 'shipments' && <ShipmentsSection shipments={shipments} setShipments={setShipments} hubs={hubs} addAudit={addAudit} onTriggerWorkflow={triggerWorkflow} activeRole={activeRole} actions={shipmentActions} />}
-          {section === 'workflow' && <DispatchPlanner shipments={shipments} hubs={hubs} vehicles={vehicles} drivers={drivers} users={users} initialShipmentId={workflowShipment?.id ?? null} onDispatch={dispatch} addAudit={addAudit} onOpenTracking={() => setSection('tracking')} />}
           {section === 'fleet' && <FleetSection fleet={fleetActions} vehicles={vehicles} setVehicles={setVehicles} drivers={drivers} setDrivers={setDrivers} hubs={hubs} setHubs={setHubs} users={users} onManageUsers={activeRole === 'ADMIN' ? () => setSection('users') : undefined} addAudit={addAudit} />}
           {section === 'map' && <NetworkMapSection hubs={hubs} shipments={shipments} />}
           {section === 'routes' && <RoutePlannerSection authToken={authToken} hubs={hubs} vehicles={vehicles} drivers={drivers} users={users} shipments={shipments}
-            onAddShipments={async list => { try { const r = await shipmentActions.addMany(list); return r.errors[0] ?? null } catch (e) { return saveError(e) } }} onDispatchRoutes={dispatchRoutes} addAudit={addAudit} onOpenTracking={() => setSection('tracking')} />}
+            onAddShipments={async list => { try { const r = await shipmentActions.addMany(list); return r.errors[0] ?? null } catch (e) { return saveError(e) } }} onDispatchRoutes={dispatchRoutes} onMoveToHub={moveToHub} focusShipment={plannerFocus} addAudit={addAudit} onOpenTracking={() => setSection('tracking')} />}
           {section === 'reports' && <ReportsSection authToken={authToken} />}
           {section === 'executive' && <ExecutiveDashboard authToken={authToken} shipments={shipments} vehicles={vehicles} />}
           {/* Kept mounted so the simulation clock and reported events survive page switches */}
@@ -1930,7 +1931,7 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
                 />
               </div>
             ) : (
-              <LiveTrackingSection hubs={hubs} vehicles={vehicles} drivers={drivers} shipments={shipments} activeRole={activeRole} driverId={1} active={section === 'tracking'} addAudit={addAudit} onOpenPlanner={() => setSection('workflow')} authToken={authToken} setShipments={setShipments}
+              <LiveTrackingSection hubs={hubs} vehicles={vehicles} drivers={drivers} shipments={shipments} activeRole={activeRole} driverId={1} active={section === 'tracking'} addAudit={addAudit} onOpenPlanner={() => setSection('routes')} authToken={authToken} setShipments={setShipments}
                 online={rosterOnline} onSaved={() => { saves.current++; refresh().catch(() => { /* next refresh */ }) }}
                 onApplyRecovery={(p, now) => applyProposal(p, now, `Approved agent recovery (${p.tool_call.name}): ${p.summary}`)} />
             )}
