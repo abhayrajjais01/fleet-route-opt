@@ -15,6 +15,7 @@ import { MAX_HUB_REACH_KM, outsideReason, straightKm } from '../../lib/serviceAr
 import { usePolicyCitations, type PlanCheck } from '../../lib/policyChecks'
 import HazmatTag from '../common/HazmatTag'
 import RouteChecks from './RouteChecks'
+import { byUrgency, cannotAdd, capacityOf, droppedNote, fitOrders, loadOf } from '../../lib/loadFit'
 import { inr, tripCost } from '../../lib/costs'
 import { downloadFile } from '../../lib/download'
 import { clock, estimateLeg, toMinutes, type LatLng } from '../../lib/geo'
@@ -126,11 +127,43 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
   const [explainFor, setExplainFor] = useState<number | null>(null)
   const [dispatched, setDispatched] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [loadNote, setLoadNote] = useState<string | null>(null)
+  const [autoDropped, setAutoDropped] = useState<Set<number>>(new Set())   // unticked for capacity, not by the dispatcher
 
-  // Reset selections when the hub changes: all open orders, all free vehicles.
+  // The ticked orders must fit what the ticked vehicles carry (weight and volume); the least urgent go first.
+  const tickedVehicles = hubVehicles.filter(v => vehicleIds.has(v.id))
+  const capacity = capacityOf(tickedVehicles)
+  const tickedOrders = candidates.filter(s => orderIds.has(s.id) && plannable(s))
+  const load = loadOf(tickedOrders)
+  /** Fit these orders to these vehicles, untick what doesn't fit, and say what was unticked. */
+  function applyFit(orders: Shipment[], vehicleSet: Set<number>): Set<number> {
+    const cap = capacityOf(hubVehicles.filter(v => vehicleSet.has(v.id)))
+    const { kept, dropped } = fitOrders(orders, cap)
+    setLoadNote(droppedNote(dropped, cap))
+    setAutoDropped(new Set(dropped.map(d => d.order.id)))
+    return new Set(kept.map(o => o.id))
+  }
+  function toggleOrder(s: Shipment, on: boolean) {
+    const decided = () => setAutoDropped(prev => { const n = new Set(prev); n.delete(s.id); return n })   // the dispatcher's choice now
+    if (!on) { setOrderIds(prev => { const n = new Set(prev); n.delete(s.id); return n }); decided(); setLoadNote(null); return }
+    const why = cannotAdd(s, tickedOrders, capacity)
+    if (why) { setLoadNote(why); return }          // refused: nothing changes
+    setOrderIds(prev => new Set(prev).add(s.id)); decided(); setLoadNote(null)
+  }
+  function toggleVehicle(v: Vehicle, on: boolean) {
+    const next = new Set(vehicleIds)
+    if (on) next.add(v.id); else next.delete(v.id)
+    setVehicleIds(next)
+    // More room: orders taken off for capacity come back if they now fit. Less room: the least urgent go.
+    const back = on ? candidates.filter(s => autoDropped.has(s.id) && plannable(s)) : []
+    setOrderIds(applyFit([...tickedOrders, ...back], next))
+  }
+
+  // Reset selections when the hub changes: all free vehicles, and the open orders that fit them.
   useEffect(() => {
-    setOrderIds(new Set(candidates.filter(plannable).map(s => s.id)))
-    setVehicleIds(new Set(hubVehicles.filter(v => v.current_status === 'AVAILABLE').map(v => v.id)))
+    const freeVehicles = new Set(hubVehicles.filter(v => v.current_status === 'AVAILABLE').map(v => v.id))
+    setVehicleIds(freeVehicles)
+    setOrderIds(applyFit(candidates.filter(plannable), freeVehicles))
     setDriverIds(new Set(drivers.filter(d => d.assigned_hub_id === hubId && defaultOn(d)).map(d => d.id)))
     setPlan(null); setUnassigned({}); setStats(null); setError(null); setDispatched(false)
   }, [hubId])
@@ -148,7 +181,17 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
   }, [driverKey, hubId])
   // Newly added sample orders join the selection.
   const candidateKey = candidates.map(s => s.id).join()
-  useEffect(() => { setOrderIds(prev => new Set([...prev, ...candidates.filter(s => plannable(s) && !plan?.some(r => r.stops.includes(s))).map(s => s.id)])) }, [candidateKey])
+  useEffect(() => {
+    setOrderIds(prev => {
+      const fresh = candidates.filter(s => plannable(s) && !prev.has(s.id) && !plan?.some(r => r.stops.includes(s))).sort(byUrgency)
+      if (!fresh.length) return prev
+      // Keep what is ticked; add the new orders that still fit, most urgent first.
+      const kept = new Set(prev), base = candidates.filter(s => prev.has(s.id))
+      const skipped = fresh.filter(s => { const why = cannotAdd(s, [...base, ...fresh.filter(f => kept.has(f.id))], capacity); if (!why) kept.add(s.id); return !!why })
+      setLoadNote(droppedNote(skipped.map(order => ({ order })), capacity))
+      return kept
+    })
+  }, [candidateKey])
 
   const hubPoint = { id: `hub-${hub.id}`, latitude: hub.latitude, longitude: hub.longitude }
   const hubDrivers = drivers.filter(d => d.assigned_hub_id === hubId)
@@ -411,6 +454,26 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
               <p className="text-xs font-semibold text-slate-500">Open orders · {candidates.length}</p>
               <button onClick={addSamples} className="text-xs font-medium text-violet-700 hover:text-violet-900">+ Add sample orders</button>
             </div>
+            {candidates.length > 0 && (
+              <div className="px-1 pb-2">
+                {capacity.vehicles ? (() => {
+                  const pct = Math.max(load.kg / capacity.kg, capacity.m3 ? load.m3 / capacity.m3 : 0)
+                  return (
+                    <>
+                      <div className="flex justify-between text-[11px] text-slate-500 tabular-nums">
+                        <span>Load {Math.round(load.kg).toLocaleString('en-IN')} of {capacity.kg.toLocaleString('en-IN')} kg</span>
+                        <span>{load.m3.toFixed(1)} of {capacity.m3.toFixed(1)} m³</span>
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="meter" aria-label="Load against the ticked vehicles' capacity"
+                        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
+                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct * 100)}%`, background: pct > 0.9 ? '#d97706' : '#7c3aed' }} />
+                      </div>
+                    </>
+                  )
+                })() : <p className="text-[11px] text-slate-500">Tick a vehicle to check the load.</p>}
+                {loadNote && <p role="status" className="mt-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">{loadNote}</p>}
+              </div>
+            )}
             {candidates.length === 0 && <p className="px-1 text-sm text-slate-500">No open orders at this hub. Add sample orders to try the planner.</p>}
             {[...candidates].sort((a, b) => Number(!!b.hazard_class) - Number(!!a.hazard_class)).map(s => {
               const problem = locationProblem(s)
@@ -422,7 +485,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
                   <label className={`flex items-start gap-2.5 px-2 py-2 rounded-lg ${problem ? 'opacity-70' : 'hover:bg-slate-50 cursor-pointer'}`}>
                     <input type="checkbox" className="mt-1 accent-violet-600" checked={!problem && orderIds.has(s.id)} disabled={!!problem}
                       aria-label={`Plan ${s.customer_name}`}
-                      onChange={e => setOrderIds(prev => { const n = new Set(prev); e.target.checked ? n.add(s.id) : n.delete(s.id); return n })} />
+                      onChange={e => toggleOrder(s, e.target.checked)} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm text-slate-900 truncate">{s.customer_name}</span>
                       <span className="block text-xs text-slate-500">{s.weight_kg} kg · {s.time_window_start}–{s.time_window_end}{s.priority === 'EXPRESS' || s.priority === 'HIGH' ? ` · ${s.priority.toLowerCase()}` : ''}</span>
@@ -449,7 +512,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
             {hubVehicles.map(v => (
               <label key={v.id} className="flex items-start gap-2.5 px-2 py-2 rounded-lg hover:bg-slate-50 cursor-pointer">
                 <input type="checkbox" className="mt-1 accent-violet-600" checked={vehicleIds.has(v.id)}
-                  onChange={e => setVehicleIds(prev => { const n = new Set(prev); e.target.checked ? n.add(v.id) : n.delete(v.id); return n })} />
+                  onChange={e => toggleVehicle(v, e.target.checked)} />
                 <span className="min-w-0">
                   <span className="block text-sm text-slate-900">{v.name}</span>
                   <span className="block text-xs text-slate-500">{v.plate_number} · {v.max_payload_kg} kg{v.current_status === 'IN_TRANSIT' ? ' · on a trip (plans its next run)' : ''}</span>
