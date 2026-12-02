@@ -5,7 +5,8 @@
 //   Week 8  drag stops to re-order them (within or across routes); ETAs update instantly from a local estimate,
 //           then the server's /routes/evaluate confirms them; late stops and broken constraints get badges;
 //           "Approve & dispatch" locks every route
-//   Week 9  ask the Optimization Agent "what if" in plain language; its proposal is applied only on approval
+//   Week 9  "Plan B if it breaks down": the Optimization Agent proposes how the other routes absorb a truck's stops;
+//           applied only on approval. Real disruptions after dispatch go through Live Tracking and the copilot.
 //   Week 11 "Explain" shows the SOP-grounded rationale and turn-by-turn driver instructions
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AuditEntry, Driver, Hub, Shipment, User, Vehicle } from '../../lib/types'
@@ -308,7 +309,6 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
   }
 
   // ── Week 9: optimization agent ──
-  const [agentText, setAgentText] = useState('')
   const [agentBusy, setAgentBusy] = useState(false)
   const [proposal, setProposal] = useState<DisruptionProposal | null>(null)
   const [agentError, setAgentError] = useState<string | null>(null)
@@ -353,7 +353,7 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
     setUnassigned(prev => ({ ...prev, ...p.unassigned }))
     addAudit({ actor_name: 'Dispatcher', action_type: 'COPILOT_OVERRIDE', entity_type: 'HUB', entity_id: hub.id,
       details: `Approved agent proposal ${p.proposal_id} (${p.tool_call.name}): ${p.summary}` })
-    setProposal(null); setAgentText('')
+    setProposal(null)
   }
 
   async function addSamples() {
@@ -681,25 +681,15 @@ export default function RoutePlannerSection({ hubs, vehicles, drivers, users, sh
                 <div className="flex gap-2 px-3 py-2 border-t border-slate-100 bg-slate-50/60">
                   <button onClick={() => setExplainFor(ri)} className="text-xs font-medium text-violet-700 hover:text-violet-900">Explain route</button>
                   <button disabled={printing === ri} onClick={() => printManifest(ri)} className="text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50">{printing === ri ? 'Preparing…' : 'Print manifest'}</button>
-                  {!dispatched && <button onClick={() => askAgent(`${r.vehicle.plate_number} broke down`)} className="text-xs font-medium text-slate-500 hover:text-slate-800 ml-auto">What if it breaks down?</button>}
+                  {!dispatched && <button disabled={agentBusy} onClick={() => askAgent(`${r.vehicle.plate_number} broke down`)}
+                    title="A backup plan: how the other routes would take this truck's stops if it breaks down. Nothing changes unless you approve it."
+                    className="text-xs font-medium text-slate-500 hover:text-slate-800 ml-auto disabled:opacity-50">{agentBusy ? 'Planning…' : 'Plan B if it breaks down'}</button>}
                 </div>
               </div>
             )))}
+            {agentError && <p role="alert" className="px-1 text-xs text-red-600">{agentError}</p>}
             <p className="px-1 text-xs text-slate-400">Drag stops to re-order them, including onto another vehicle. ETAs update instantly{stats ? ` · solved in ${stats.ms.toFixed(1)} ms` : ''}.</p>
           </div>
-
-          {/* Agent box */}
-          {!dispatched && (
-            <div className="border-t border-slate-100 px-4 py-3">
-              <p className="text-xs font-medium text-slate-500 mb-1.5">Ask the optimization agent</p>
-              <form className="flex gap-2" onSubmit={e => { e.preventDefault(); askAgent(agentText) }}>
-                <input id="agent-message" value={agentText} onChange={e => setAgentText(e.target.value)} placeholder={`e.g. ${plan.find(r => r.stops.length)?.vehicle.plate_number ?? 'MH-43-BX-3310'} delayed 40 min`}
-                  className="flex-1 min-w-0 border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-violet-200" />
-                <button disabled={agentBusy || !agentText.trim()} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-sm font-medium disabled:bg-slate-200">{agentBusy ? '…' : 'Ask'}</button>
-              </form>
-              {agentError && <p className="text-xs text-red-600 mt-1.5">{agentError}</p>}
-            </div>
-          )}
 
           <div className="border-t border-slate-100 px-4 py-3">
             {dispatched ? (
