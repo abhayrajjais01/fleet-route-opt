@@ -1,12 +1,16 @@
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from typing import Annotated, Optional
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, ConfigDict
 from app.models.user import UserRole
 from app.core.sanitize import CleanStr
 
+# Email addresses are not case-sensitive: "Dispatcher@FleetOpt.io" is the same account as "dispatcher@fleetopt.io".
+# Stored and compared in lowercase (lookups also lowercase the stored value, for accounts created before this).
+Email = Annotated[EmailStr, AfterValidator(lambda v: v.strip().lower())]
+
 
 class UserBase(BaseModel):
-    email: EmailStr
+    email: Email
     full_name: CleanStr = Field(..., min_length=2, max_length=100)
     role: UserRole = UserRole.DISPATCHER
     is_active: bool = True
@@ -33,7 +37,7 @@ class UserResponse(UserBase):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: Email
     password: str
 
 
@@ -43,7 +47,7 @@ class ChangePasswordRequest(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: Email
 
 
 class Message(BaseModel):

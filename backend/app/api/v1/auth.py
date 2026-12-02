@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -39,7 +40,7 @@ SELF_SERVICE_ROLE = UserRole.DRIVER
 )
 def register(user_in: UserCreate, db: Session = Depends(get_db), caller: Optional[User] = Depends(get_optional_user)) -> Any:
     # Check if email is already taken
-    existing_user = db.query(User).filter(User.email == user_in.email).first()
+    existing_user = db.query(User).filter(func.lower(User.email) == user_in.email.strip().lower()).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -88,7 +89,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db), caller: Optiona
     description="Authenticates with email and password and returns a signed JWT access token.",
 )
 def login(credentials: LoginRequest, db: Session = Depends(get_db)) -> Any:
-    user = db.query(User).filter(User.email == credentials.email).first()
+    user = db.query(User).filter(func.lower(User.email) == credentials.email.strip().lower()).first()
     if not user or not verify_password(credentials.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -170,7 +171,7 @@ def change_password(body: ChangePasswordRequest, db: Session = Depends(get_db), 
                 "is the same whether or not the account exists, so it cannot be used to discover accounts.",
 )
 def forgot_password(body: ForgotPasswordRequest, db: Session = Depends(get_db)) -> Any:
-    user = db.query(User).filter(User.email == body.email).first()
+    user = db.query(User).filter(func.lower(User.email) == body.email.strip().lower()).first()
     if user and user.is_active and user.reset_requested_at is None:
         user.reset_requested_at = datetime.now(timezone.utc)
         record_audit_event(db, user, AuditAction.ASSET_UPDATED, "User", user.id, f"Password reset requested for {user.email}",
