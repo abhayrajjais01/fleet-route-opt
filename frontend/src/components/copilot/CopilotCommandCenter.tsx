@@ -472,7 +472,7 @@ export const CopilotCommandCenter: React.FC<CopilotCommandCenterProps> = ({
                               } else if (m.intent === 'POLICY_QUERY') {
                                 setSection('compliance')
                               } else {
-                                setSection('workflow')
+                                setSection('routes')
                               }
                             }}
                             className="flex-shrink-0 px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold transition shadow-xs"
