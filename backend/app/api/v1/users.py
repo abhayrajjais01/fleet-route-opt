@@ -19,6 +19,7 @@ import secrets
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -77,7 +78,7 @@ def unlinked_drivers(db: Session = Depends(get_db), _: User = Depends(admin_only
 
 @router.post("", response_model=ManagedUserResponse, status_code=status.HTTP_201_CREATED, summary="Create an account")
 def create_user(body: ManagedUserCreate, db: Session = Depends(get_db), admin: User = Depends(admin_only)):
-    if db.query(User).filter(User.email == body.email).first():
+    if db.query(User).filter(func.lower(User.email) == body.email.strip().lower()).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists")
     if body.driver and not db.get(Hub, body.driver.assigned_hub_id):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Assigned hub does not exist")
