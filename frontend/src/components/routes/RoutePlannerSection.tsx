@@ -73,7 +73,8 @@ function localEvaluate(hub: Hub, v: Vehicle, driver: Driver | null, stops: Shipm
     return_time: clock(t + backMin), load_kg: kg, load_m3: m3, utilisation: Math.max(kg / v.max_payload_kg, m3 / v.max_volume_m3), violations }
 }
 
-const fmtDur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m` : `${Math.round(m)} min`)
+// Round first: 239.6 min is "4h 00m", not "3h 60m".
+const fmtDur = (min: number) => { const m = Math.max(0, Math.round(min)); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min` }
 
 export default function RoutePlannerSection({ hubs, vehicles, drivers, users, shipments, onAddShipments, onDispatchRoutes, onMoveToHub, addAudit, onOpenTracking, authToken, focusShipment }: {
   authToken: string | null
