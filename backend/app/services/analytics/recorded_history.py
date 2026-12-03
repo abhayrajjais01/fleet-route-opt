@@ -17,6 +17,7 @@ trips when the period has any, otherwise the simulation), and says which one it 
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -69,7 +70,38 @@ def gps_km(fixes: Sequence[Tuple[datetime, float, float]]) -> float:
     return km
 
 
+_IN_CHUNK = 500    # ids per IN (...) list, well inside SQLite's and PostgreSQL's parameter limits
+
+
+def _by_id(db: Session, model, ids) -> Dict[int, object]:
+    ids = sorted({i for i in ids if i is not None})
+    rows: Dict[int, object] = {}
+    for i in range(0, len(ids), _IN_CHUNK):
+        rows.update({r.id: r for r in db.query(model).filter(model.id.in_(ids[i:i + _IN_CHUNK])).all()})
+    return rows
+
+
+def _gps_tracks(db: Session, vehicle_ids, start_utc: datetime, end_utc: datetime) -> Dict[int, Tuple[List[datetime], List[Tuple[datetime, float, float]]]]:
+    """Every GPS fix in the period, per vehicle and in time order, as (times, fixes) so a trip's slice is a bisect away."""
+    tracks: Dict[int, Tuple[List[datetime], List[Tuple[datetime, float, float]]]] = defaultdict(lambda: ([], []))
+    ids = sorted(vehicle_ids)
+    for i in range(0, len(ids), _IN_CHUNK):
+        rows = (db.query(VehicleLocation.vehicle_id, VehicleLocation.recorded_at, VehicleLocation.latitude, VehicleLocation.longitude)
+                .filter(VehicleLocation.vehicle_id.in_(ids[i:i + _IN_CHUNK]), VehicleLocation.recorded_at >= start_utc,
+                        VehicleLocation.recorded_at < end_utc)
+                .order_by(VehicleLocation.vehicle_id, VehicleLocation.recorded_at).all())
+        for vehicle_id, at, lat, lon in rows:
+            times, fixes = tracks[vehicle_id]
+            times.append(_aware(at))
+            fixes.append((at, lat, lon))
+    return tracks
+
+
 def recorded_trips(db: Session, days: int, end: date) -> List[TripRecord]:
+    """
+    A fixed handful of queries whatever the number of trips (events, then vehicles, hubs, drivers, shipments and GPS
+    fixes each in one go), so a month of trips loads in one round of queries instead of several per trip.
+    """
     tz = _tz()
     start_utc = datetime.combine(end - timedelta(days=days - 1), time.min, tz).astimezone(timezone.utc)
     end_utc = datetime.combine(end + timedelta(days=1), time.min, tz).astimezone(timezone.utc)
@@ -79,7 +111,8 @@ def recorded_trips(db: Session, days: int, end: date) -> List[TripRecord]:
     for e in events:
         groups[(_local(e.at).date(), e.vehicle_id)].append(e)
 
-    trips: List[TripRecord] = []
+    # Sort out each vehicle-day first, so the rows they need can be loaded together.
+    candidates = []
     for (day, vehicle_id), evs in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         departs = [e for e in evs if e.kind == TripEventKind.DEPART]
         outcomes: Dict[int, TripEvent] = {}
@@ -91,13 +124,26 @@ def recorded_trips(db: Session, days: int, end: date) -> List[TripRecord]:
                 arrivals.setdefault(e.shipment_id, e)
         if not departs or not outcomes:
             continue                                  # not started, or nothing finished yet: not a reportable trip
-        vehicle = db.get(Vehicle, vehicle_id)
+        driver_id = next((e.driver_id for e in evs if e.driver_id), None)
+        candidates.append((day, vehicle_id, departs, outcomes, arrivals, driver_id))
+    if not candidates:
+        return []
+
+    # Held in these dicts for the whole loop: the session's identity map alone would let them go and query them again.
+    vehicles = _by_id(db, Vehicle, (c[1] for c in candidates))
+    hubs = _by_id(db, Hub, (v.assigned_hub_id for v in vehicles.values()))
+    drivers = _by_id(db, Driver, (c[5] for c in candidates))
+    all_shipments = _by_id(db, Shipment, (sid for c in candidates for sid in c[3]))
+    tracks = _gps_tracks(db, vehicles, start_utc, end_utc)
+
+    trips: List[TripRecord] = []
+    for day, vehicle_id, departs, outcomes, arrivals, driver_id in candidates:
+        vehicle = vehicles.get(vehicle_id)
         if vehicle is None:
             continue
-        hub: Optional[Hub] = db.get(Hub, vehicle.assigned_hub_id)
-        driver_id = next((e.driver_id for e in evs if e.driver_id), None)
-        driver = db.get(Driver, driver_id) if driver_id else None
-        shipments = {s.id: s for s in db.query(Shipment).filter(Shipment.id.in_(list(outcomes))).all()}
+        hub: Optional[Hub] = hubs.get(vehicle.assigned_hub_id)
+        driver = drivers.get(driver_id) if driver_id else None
+        shipments = {sid: all_shipments[sid] for sid in outcomes if sid in all_shipments}
 
         departed = min(e.at for e in departs)
         visits = sorted(outcomes.values(), key=lambda e: arrivals.get(e.shipment_id, e).at)
@@ -119,9 +165,8 @@ def recorded_trips(db: Session, days: int, end: date) -> List[TripRecord]:
         last = pts[-1]
         back_km, back_min = road_distance_km(*last, *hub_pt), travel_minutes(*last, *hub_pt, vehicle.vehicle_type.value)
         finished = max(e.at for e in visits)
-        fixes = [(f.recorded_at, f.latitude, f.longitude) for f in
-                 db.query(VehicleLocation).filter(VehicleLocation.vehicle_id == vehicle_id, VehicleLocation.recorded_at >= departed,
-                                                  VehicleLocation.recorded_at <= finished).order_by(VehicleLocation.recorded_at).all()]
+        times, track = tracks.get(vehicle_id, ([], []))
+        fixes = track[bisect_left(times, _aware(departed)):bisect_right(times, _aware(finished))]
         if len(fixes) >= 2:
             out_km = gps_km(fixes)
         else:
