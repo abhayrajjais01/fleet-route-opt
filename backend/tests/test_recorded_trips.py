@@ -178,3 +178,80 @@ def test_business_dates_follow_india_not_the_server_clock(monkeypatch):
     monkeypatch.setattr(clock, "datetime", Late)
     assert clock.operating_today().isoformat() == "2026-12-02"
     assert resolve_period(None, None).date_to.isoformat() == "2026-12-01"
+
+
+def _month_of_trips(days: int, vans: int = 3, stops: int = 4):
+    """`vans` vans, each finishing `stops` stops a day for `days` days before today, with GPS along each trip."""
+    tz = ZoneInfo(settings.OPERATING_TIMEZONE)
+    db = TestingSessionLocal()
+    hub = Hub(name="Mumbai Central Depot", code="HUB-MUM-01", address="Andheri East", latitude=19.1136, longitude=72.8697,
+              contact_phone="+91-22-2820-1100", operating_hours="06:00-22:00")
+    db.add(hub); db.flush()
+    n = 0
+    for v in range(vans):
+        van = Vehicle(name=f"Van {v}", plate_number=f"MH-02-BB-{2000 + v}", vehicle_type=VehicleType.VAN, max_payload_kg=1500, max_volume_m3=12,
+                      fuel_efficiency_kpl=14, current_status=VehicleStatus.AVAILABLE, assigned_hub_id=hub.id)
+        db.add(van); db.flush()
+        drv = Driver(full_name=f"Driver {v}", license_number=f"DL-14-2021-{v:04d}", phone_number="+91-98200-11223",
+                     status=DriverStatus.ON_DUTY, assigned_hub_id=hub.id, current_vehicle_id=van.id)
+        db.add(drv); db.flush()
+        for d in range(1, days + 1):
+            start = datetime.combine(today_local() - timedelta(days=d), datetime.min.time(), tz).replace(hour=9).astimezone(timezone.utc)
+            for i in range(stops):
+                n += 1
+                s = Shipment(tracking_number=f"SHP-M{n}", customer_name="TCS", destination_address="Powai", latitude=19.12 + i * 0.01,
+                             longitude=72.88, weight_kg=100, volume_m3=1, time_window_start="08:00", time_window_end="18:00",
+                             priority=ShipmentPriority.STANDARD, status=ShipmentStatus.DELIVERED, hub_id=hub.id, assigned_vehicle_id=van.id)
+                db.add(s); db.flush()
+                db.add_all([TripEvent(shipment_id=s.id, vehicle_id=van.id, driver_id=drv.id, kind=TripEventKind.DEPART, at=start),
+                            TripEvent(shipment_id=s.id, vehicle_id=van.id, driver_id=drv.id, kind=TripEventKind.DELIVER,
+                                      at=start + timedelta(minutes=30 * (i + 1)))])
+            # Fixes during the trip, plus one long after it that must not count towards its distance.
+            db.add_all([VehicleLocation(vehicle_id=van.id, latitude=19.1136 + 0.01 * k, longitude=72.8697, recorded_at=start + timedelta(minutes=20 * k))
+                        for k in range(6)])
+            db.add(VehicleLocation(vehicle_id=van.id, latitude=19.5, longitude=72.8697, recorded_at=start + timedelta(hours=8)))
+    db.commit()
+    db.close()
+
+
+def test_recorded_trips_take_the_same_few_queries_however_many_trips(client):
+    from sqlalchemy import event
+    from tests.conftest import engine
+    _month_of_trips(days=10)
+    queries = []
+    listener = lambda *args, **kwargs: queries.append(1)
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        db = TestingSessionLocal()
+        few = recorded_trips(db, 1, today_local() - timedelta(days=1)); n_few = len(queries)
+        db.close(); queries.clear()
+        db = TestingSessionLocal()
+        many = recorded_trips(db, 10, today_local() - timedelta(days=1)); n_many = len(queries)
+        db.close()
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    assert len(few) == 3 and len(many) == 30
+    assert n_many == n_few <= 6          # events, vehicles, hubs, drivers, shipments, GPS
+    # Each trip's GPS distance uses only its own fixes: 5 steps of ~1.1 km, plus the drive back, not the stray fix.
+    for t in many:
+        assert 5.0 < t.distance_km < 12.0, t
+        assert t.driver.startswith("Driver ") and t.hub == "HUB-MUM-01" and len(t.stops) == 4
+
+
+def test_executive_dashboard_loads_recorded_trips_once_per_period(client):
+    from sqlalchemy import event
+    from tests.conftest import engine
+    _month_of_trips(days=5)
+    headers = auth_headers(client, "kpi-admin@fleetopt-tests.io", "ADMIN")
+    queries = []
+    listener = lambda conn, cursor, statement, *args: queries.append(statement)
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        r = client.get("/api/v1/analytics/executive?date_from=" + (today_local() - timedelta(days=5)).isoformat()
+                       + "&date_to=" + (today_local() - timedelta(days=1)).isoformat(), headers=headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    assert r.status_code == 200, r.text
+    assert r.json()["source"].startswith("Recorded trips: 15 trips")
+    assert sum("FROM trip_events" in q for q in queries) == 2      # the period and the one before it
+    assert len(queries) <= 20

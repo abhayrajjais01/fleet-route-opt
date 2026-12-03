@@ -22,7 +22,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional, Sequence
 
 from app.core.clock import operating_today
-from app.services.analytics.history import NETWORK, simulated_history
+from app.services.analytics.history import NETWORK, history, simulated_history
 from app.services.analytics.recorded_history import choose_history
 from app.services.analytics.metrics import (
     DEFAULT_DRIVER_COST_PER_HOUR,
@@ -237,7 +237,7 @@ def driver_efficiency(trips: Sequence[TripRecord],
 
 
 def filter_options() -> Dict[str, List[str]]:
-    everything = simulated_history(30)
+    everything = history(30)          # the same cached 30 days the default dashboard period uses
     return {"hubs": sorted({t.hub for t in everything}), "vehicle_types": sorted({t.vehicle_type for t in everything}),
             "drivers": sorted({t.driver for t in everything}), "priorities": list(PRIORITIES)}
 
@@ -246,9 +246,11 @@ def executive_report(period: Period, hub: Optional[str] = None, vehicle_type: Op
                      driver: Optional[str] = None, priority: Optional[str] = None, db=None) -> Dict:
     f = Filters(hub, vehicle_type, driver, priority)
     # Both periods use the same kind of data, decided by the current period, so the comparison is like for like.
+    # The current period's trips come from that same choice rather than being loaded a second time.
     choice = choose_history(db, period.days, period.date_to) if db is not None else None
     kind = choice.kind if choice else "simulated"
-    current = period_trips(period, **f.as_dict(), db=db, source=kind)
+    current = (by_priority(filter_trips(choice.trips, hub=hub, vehicle_type=vehicle_type, driver=driver), priority) if choice
+               else period_trips(period, **f.as_dict()))
     prev_period = period.previous()
     previous = period_trips(prev_period, **f.as_dict(), db=db, source=kind)
     return {
