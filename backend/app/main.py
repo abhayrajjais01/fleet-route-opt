@@ -5,6 +5,8 @@ This file initializes the FastAPI application instance, configures CORS middlewa
 manages startup/shutdown lifespans (database connection checks and ORM table creation), and mounts API routers.
 """
 
+import threading
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,8 +18,21 @@ from app.core.http_security import (
     default_buckets,
 )
 from app.core.logging import logger
+from app.core.request_timing import RequestTimingMiddleware, track_queries
 from app.core.database import Base, engine, check_database_connection, apply_database_migrations
 from app.api.v1.router import api_router
+
+
+def _warm_copilot() -> None:
+    started = time.perf_counter()
+    try:
+        from app.services.copilot.state_graph import get_copilot_graph
+        from app.services.rag.knowledge_base import get_knowledge_base
+        get_copilot_graph()
+        get_knowledge_base()
+        logger.info(f"Copilot ready in {time.perf_counter() - started:.1f} s")
+    except Exception as e:      # the first request will try again
+        logger.warning(f"Copilot warm-up failed: {e}")
 
 
 @asynccontextmanager
@@ -46,6 +61,11 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Demo data seeding failed: {e}", exc_info=True)
     
+    # Step 4: Load the copilot (LangGraph alone takes seconds to import) and its SOP index in the background, so the
+    # first dispatcher to open the copilot does not wait for it. Requests are served meanwhile.
+    if settings.WARM_COPILOT:
+        threading.Thread(target=_warm_copilot, name="copilot-warmup", daemon=True).start()
+
     # Control passes to the application to handle incoming HTTP requests
     yield
     
@@ -85,7 +105,7 @@ app = FastAPI(
 
 # ─── Middleware (Week 14 hardening) ───────────────────────────────────────────────────────────
 # Starlette runs the most recently added middleware first, so a request passes
-#   CORS -> body-size limit -> security headers -> rate limit -> routes.
+#   CORS -> timing -> body-size limit -> security headers -> rate limit -> routes.
 # CORS is outermost so that 413 and 429 responses also carry CORS headers and the browser can show them.
 app.add_middleware(
     RateLimitMiddleware,
@@ -96,6 +116,9 @@ app.add_middleware(
 )
 app.add_middleware(SecurityHeadersMiddleware, hsts=settings.APP_ENV == "production")
 app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_REQUEST_BYTES)
+# Server-Timing header and a log line for slow requests, with how many SQL statements each one ran.
+track_queries()
+app.add_middleware(RequestTimingMiddleware, slow_ms=settings.SLOW_REQUEST_MS)
 # CORS: the Vite dev server (localhost:3000), and this project's Vercel deployments. The Docker stack serves the
 # frontend and proxies /api from one Nginx origin, so it needs no CORS at all. Methods and headers are explicit,
 # and the download / rate-limit headers the frontend reads are exposed.
