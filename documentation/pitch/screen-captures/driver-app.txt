@@ -1,0 +1,57 @@
+- banner:
+  - button "Open navigation":
+  - paragraph: Live Tracking
+  - button "Account":
+    - generic: RK
+- main:
+  - generic: RA
+  - heading "Rajesh Kumar" [level=1]: Rajesh Kumar
+  - paragraph: MH-02-EE-1001 · HUB-MUM-01
+  - generic: Checked in at Nykaa Warehouse!
+  - button "✕"
+  - text: "Shift Progress:"
+  - generic: 0 of 1 stops
+  - region "Map"
+  - button "HUB-MUM-01":
+    - generic: HUB-MUM-01
+  - button:
+  - button:
+  - button "Zoom in": +
+  - button "Zoom out": −
+  - button "Whole route"
+  - button "◎ My location"
+  - generic: Current
+  - generic: Upcoming
+  - generic: Done
+  - generic: Current Active Stop
+  - button "Previous stop" [disabled]: ‹
+  - button "Next stop" [disabled]: ›
+  - paragraph: "Window: 11:30 – 16:00"
+  - heading "Nykaa Warehouse" [level=2]
+  - paragraph:
+    - generic: 📍
+    - text: LBS Marg, Ghatkopar West, Mumbai 400086
+  - generic: Weight & Vol
+  - generic: 160 kg · 1 m³
+  - generic: "Tracking #"
+  - text: SHP-011-MUM
+  - link "🧭 Navigate":
+    - /url: https://www.google.com/maps/dir/?api=1&destination=19.086,72.9081&travelmode=driving
+    - generic: 🧭
+    - text: Navigate
+  - link "📞 Call consignee":
+    - /url: tel:+919820011223
+    - generic: 📞
+    - text: Call consignee
+  - button "✓ Confirm Handover (DELIVER)":
+    - generic: ✓
+    - text: Confirm Handover (DELIVER)
+  - button "⏱ +15m Delay"
+  - button "⚠ Report Issue"
+  - heading "Today's Stops (1)" [level=3]
+  - button "1 Nykaa Warehouse LBS Marg, Ghatkopar West... ARRIVED 11:30" [pressed]:
+    - generic: "1"
+    - paragraph: Nykaa Warehouse
+    - paragraph: LBS Marg, Ghatkopar West...
+    - generic: ARRIVED
+    - generic: 11:30

@@ -1,0 +1,34 @@
+--- development set ---
+2026-12-05 00:51:23,710 [INFO] fleet_route_opt: RAG knowledge base indexed: 8 documents, 41 chunks, vocab=2289 terms in 26.3 ms
+                  answerable: 30
+                unanswerable: 3
+                 recall_at_1: 1.0
+                 recall_at_3: 1.0
+                         mrr: 1.0
+             mean_latency_ms: 0.092
+              p95_latency_ms: 0.09
+    min_answerable_top_score: 0.1715
+  max_unanswerable_top_score: 0.0
+                      misses: []
+--- validation set ---
+                  answerable: 41
+                unanswerable: 6
+                 recall_at_1: 0.829
+                 recall_at_3: 0.951
+                         mrr: 0.89
+             mean_latency_ms: 0.067
+              p95_latency_ms: 0.082
+    min_answerable_top_score: 0.0765
+  max_unanswerable_top_score: 0.2229
+                      misses: ["frozen goods should be delivered first or last on the route -> got ['SOP-OP-001#5', 'SOP-OP-002#2', 'SOP-CC-001#1']", "can I put 200 kg extra on the van if it fits -> got ['SOP-DR-002#1', 'SOP-HZ-001#7', 'SOP-HZ-001#3']"]
+--- test set ---
+                  answerable: 40
+                unanswerable: 5
+                 recall_at_1: 0.8
+                 recall_at_3: 0.925
+                         mrr: 0.87
+             mean_latency_ms: 0.066
+              p95_latency_ms: 0.077
+    min_answerable_top_score: 0.0842
+  max_unanswerable_top_score: 0.2319
+                      misses: ["insulin shipment fridge stopped working for an hour -> got ['SOP-CC-001#1', 'SOP-DR-001#2', 'SOP-DR-002#4']", "should the pharma drop be scheduled early in the day -> got ['SOP-DR-002#4', 'SOP-CC-001#1', 'SOP-VS-001#4']", "trip crosses two countries with different hour limits -> got ['SOP-DR-002#3', 'SOP-DR-001#3', 'SOP-DR-001#2']"]

@@ -1,0 +1,12 @@
+{
+  "scenario": "Seeded Mumbai depot before dispatch, 08:00 departure",
+  "distance_source": "estimate",
+  "traffic_model": true,
+  "stops": 6,
+  "vehicles": 2,
+  "routes": 1,
+  "unassigned": {},
+  "total_distance_km": 71.188,
+  "baseline_distance_km": 152.24,
+  "saved_pct": 53.2
+}

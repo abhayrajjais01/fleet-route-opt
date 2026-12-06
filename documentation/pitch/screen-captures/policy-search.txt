@@ -1,0 +1,211 @@
+- complementary "Main navigation":
+  - paragraph: FleetOps
+  - paragraph: AI Route Optimizer
+  - navigation:
+    - paragraph: Operations
+    - button "AI Command":
+      - generic: AI Command
+    - button "Shipments 11":
+      - generic: Shipments
+      - generic: "11"
+    - button "Route Planner":
+      - generic: Route Planner
+    - button "Live Tracking":
+      - generic: Live Tracking
+    - button "Network Map":
+      - generic: Network Map
+    - paragraph: Assets & policy
+    - button "Fleet Assets":
+      - generic: Fleet Assets
+    - button "Compliance":
+      - generic: Compliance
+    - paragraph: Governance
+    - button "Executive KPIs":
+      - generic: Executive KPIs
+    - button "Reports":
+      - generic: Reports
+    - button "Audit Log":
+      - generic: Audit Log
+    - button "Users":
+      - generic: Users
+  - generic: Backend API
+  - generic: Online
+  - generic: Distance engine
+  - generic: Ready
+  - generic: RAG knowledge base
+  - generic: Grounded
+- banner:
+  - button "Close navigation" [expanded]:
+  - paragraph: Compliance
+  - paragraph: Assets & policy · Mumbai–Pune network
+  - button "11 unassigned · plan now": 11 unassigned · plan now
+  - button "Open the AI Copilot":
+    - generic: ✦
+    - generic: AI Copilot
+  - button "Account":
+    - generic: C(
+    - generic: Chief Dispatch Officer (Admin)
+    - generic: admin
+- main:
+  - paragraph: Compliance & SOP Inspector
+  - paragraph: RAG retrieval over verified logistics SOPs · every result is a cited, verbatim excerpt
+  - generic: 8 SOPs · 41 passages · 2,289 terms · tfidf-bigram-v1
+  - textbox "Ask about HAZMAT placards, driver rest breaks, cold chain, breakdowns…": Above what weight does a dangerous goods load need placards?
+  - button "Search SOPs"
+  - generic: Filter
+  - button "All"
+  - button "☣️ Hazardous Materials · 2":
+    - text: ☣️ Hazardous Materials
+    - generic: · 2
+  - button "🛌 Driver Hours & Rest · 2":
+    - text: 🛌 Driver Hours & Rest
+    - generic: · 2
+  - button "❄️ Cold Chain · 1":
+    - text: ❄️ Cold Chain
+    - generic: · 1
+  - button "🛻 Vehicle & Load Safety · 1":
+    - text: 🛻 Vehicle & Load Safety
+    - generic: · 1
+  - button "🧭 Dispatch Operations · 2":
+    - text: 🧭 Dispatch Operations
+    - generic: · 2
+  - generic: 5 cited passages
+  - generic: · searched 41 passages in 0.34 ms
+  - generic: ✓ Verbatim source text, no generated content
+  - generic: BEST MATCH
+  - generic: SOP-HZ-001 §3
+  - generic: Placarding, Labelling and Weight Thresholds
+  - generic: ☣️ HAZMAT
+  - generic: High match
+  - generic: "0.329"
+  - paragraph:
+    - text: “Every package must carry the correct hazard class label, and the vehicle must display
+    - mark: placards
+    - text: or orange-coloured plates as required. Under US DOT rules (49 CFR 172.504), Table 1 materials such as explosives and poison-inhalation hazards require
+    - mark: placards
+    - text: in any quantity, while Table 2 materials require
+    - mark: placards
+    - text: when the aggregate gross
+    - mark: weight
+    - text: "reaches 1,001 lbs (454 kg) or more. Company rule: any hazmat"
+    - mark: load
+    - text: of 454 kg or more is treated as a
+    - mark: placarded
+    - mark: load
+    - text: ", requires a hazmat-endorsed driver, and must be routed on approved hazmat corridors only.”"
+  - paragraph: Hazardous Materials (Dangerous Goods) Transport Policy · v3.0 · effective 2026-01-01
+  - button "Open source document →"
+  - generic: "#2"
+  - generic: SOP-VS-001 §2
+  - generic: Load Distribution and Securing
+  - generic: 🛻 VEHICLE SAFETY
+  - generic: Medium match
+  - generic: "0.132"
+  - paragraph:
+    - text: “Heavier items are
+    - mark: loaded
+    - text: low and close to the front bulkhead, with
+    - mark: weight
+    - text: spread evenly across axles. Every
+    - mark: load
+    - text: must be secured with straps, bars or nets rated for the cargo
+    - mark: weight
+    - text: so that it cannot shift under braking, cornering or acceleration. Multi-drop
+    - mark: loads
+    - text: are sequenced in reverse delivery order so that the first stop's cargo is nearest the door.”
+  - paragraph: Vehicle Load Limits, Cargo Securing and Pre-Trip Inspection · v2.4 · effective 2026-01-01
+  - button "Open source document →"
+  - generic: "#3"
+  - generic: SOP-HZ-001 §4
+  - generic: Shipping Papers and Emergency Information
+  - generic: ☣️ HAZMAT
+  - generic: Weak match
+  - generic: "0.088"
+  - paragraph:
+    - text: “The driver must carry shipping papers describing each hazardous material, its UN number, hazard class, packing group and quantity. Shipping papers must be within immediate reach of the driver while at the wheel and must be left on the driver's seat or in the door pouch when the driver leaves the cab. Emergency response information (an ADR instructions-in-writing sheet or equivalent emergency response guide) and a 24-hour emergency contact number must accompany every hazmat
+    - mark: load
+    - text: . In India the vehicle must display the emergency information panel prescribed under the CMVR
+    - mark: dangerous
+    - mark: goods
+    - text: rules.”
+  - paragraph: Hazardous Materials (Dangerous Goods) Transport Policy · v3.0 · effective 2026-01-01
+  - button "Open source document →"
+  - generic: "#4"
+  - generic: SOP-HZ-001 §6
+  - generic: Routing, Parking and Attendance
+  - generic: ☣️ HAZMAT
+  - generic: Weak match
+  - generic: "0.065"
+  - paragraph:
+    - text: “Hazmat vehicles must use designated hazmat routes and must avoid tunnels carrying an ADR tunnel restriction code that prohibits the
+    - mark: load
+    - text: ", as well as densely populated areas where an alternative route exists. A"
+    - mark: loaded
+    - text: hazmat vehicle must never be left unattended in a public place; the driver or a qualified person must remain within sight of the vehicle at all times except during a declared emergency. Hazmat vehicles may only be parked overnight in an approved secured depot or hazmat-designated parking area.”
+  - paragraph: Hazardous Materials (Dangerous Goods) Transport Policy · v3.0 · effective 2026-01-01
+  - button "Open source document →"
+  - generic: "#5"
+  - generic: SOP-HZ-001 §1
+  - generic: Scope and Applicability
+  - generic: ☣️ HAZMAT
+  - generic: Weak match
+  - generic: "0.056"
+  - paragraph:
+    - text: “This policy applies to every shipment flagged as hazardous material (hazmat), also called
+    - mark: dangerous
+    - mark: goods
+    - text: ", including flammable liquids, compressed gases, corrosives, oxidizers, toxic substances and lithium batteries. A shipment is treated as hazmat when its UN number falls in any of the nine UN hazard classes. The dispatcher must confirm the hazard class before a hazmat shipment is assigned to a route.”"
+  - paragraph: Hazardous Materials (Dangerous Goods) Transport Policy · v3.0 · effective 2026-01-01
+  - button "Open source document →"
+  - complementary:
+    - paragraph: SOP Library
+    - paragraph: 8 verified documents
+    - button "Cold Chain and Temperature-Controlled Cargo Handling SOP-CC-001 · v2.0 · 5 § ❄️ COLD CHAIN":
+      - paragraph: Cold Chain and Temperature-Controlled Cargo Handling
+      - generic: SOP-CC-001 · v2.0 · 5 §
+      - generic: ❄️ COLD CHAIN
+    - button "Driver Hours of Service and Mandatory Rest Breaks SOP-DR-001 · v4.1 · 5 § 🛌 DRIVER REST":
+      - paragraph: Driver Hours of Service and Mandatory Rest Breaks
+      - generic: SOP-DR-001 · v4.1 · 5 §
+      - generic: 🛌 DRIVER REST
+    - button "Driver Fatigue Management and Night Driving SOP-DR-002 · v1.3 · 4 § 🛌 DRIVER REST":
+      - paragraph: Driver Fatigue Management and Night Driving
+      - generic: SOP-DR-002 · v1.3 · 4 §
+      - generic: 🛌 DRIVER REST
+    - button "Hazardous Materials (Dangerous Goods) Transport Policy SOP-HZ-001 · v3.0 · 7 § ☣️ HAZMAT":
+      - paragraph: Hazardous Materials (Dangerous Goods) Transport Policy
+      - generic: SOP-HZ-001 · v3.0 · 7 §
+      - generic: ☣️ HAZMAT
+    - button "Hazmat Incident, Leak and Spill Response SOP-HZ-002 · v2.2 · 5 § ☣️ HAZMAT":
+      - paragraph: Hazmat Incident, Leak and Spill Response
+      - generic: SOP-HZ-002 · v2.2 · 5 §
+      - generic: ☣️ HAZMAT
+    - button "Route Deviation, Breakdown and In-Transit Exception Handling SOP-OP-001 · v3.2 · 5 § 🧭 OPERATIONS":
+      - paragraph: Route Deviation, Breakdown and In-Transit Exception Handling
+      - generic: SOP-OP-001 · v3.2 · 5 §
+      - generic: 🧭 OPERATIONS
+    - button "Delivery Time Windows, Priorities and SLA Commitments SOP-OP-002 · v1.6 · 5 § 🧭 OPERATIONS":
+      - paragraph: Delivery Time Windows, Priorities and SLA Commitments
+      - generic: SOP-OP-002 · v1.6 · 5 §
+      - generic: 🧭 OPERATIONS
+    - button "Vehicle Load Limits, Cargo Securing and Pre-Trip Inspection SOP-VS-001 · v2.4 · 5 § 🛻 VEHICLE SAFETY":
+      - paragraph: Vehicle Load Limits, Cargo Securing and Pre-Trip Inspection
+      - generic: SOP-VS-001 · v2.4 · 5 §
+      - generic: 🛻 VEHICLE SAFETY
+- complementary:
+  - generic: ✦
+  - heading "LangGraph AI Copilot StateGraph" [level=2]:
+    - text: LangGraph AI Copilot
+    - generic: StateGraph
+  - paragraph: Zero-Hallucination Guardrails & Policy Agent
+  - button "✕"
+  - generic: Hello Dispatcher! I am your AI Copilot powered by LangGraph Multi-Agent StateGraph and verified RAG SOP knowledge base. How can I assist with routes, compliance, or fleet disruptions?
+  - generic: 01:05
+  - button "MH-02-EE-1001 broke down near Sion"
+  - button "MH-02-EE-1001 stuck in traffic, 45 min delay"
+  - button "What is the maximum driver driving limit before mandatory rest?"
+  - button "What are the cold chain temperature transit holdover rules?"
+  - button "Can we co-load Class 3 flammable liquids with oxidizers?"
+  - button "Show all unassigned high priority shipments needing routing"
+  - textbox "Ask Copilot about SOPs, Hazmat, HOS, or fleet status..."
+  - button "Send" [disabled]

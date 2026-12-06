@@ -1,0 +1,84 @@
+/* Scope the public page without changing the workspace layout or animations. */
+.pitch-page {
+  font-family: 'DM Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.pitch-container { width: min(100% - 2rem, 75rem); margin-inline: auto; }
+.pitch-section { padding-block: clamp(3.5rem, 7vw, 6rem); }
+.pitch-heading { font-size: clamp(1.875rem, 3vw, 2.75rem); line-height: 1.15; font-weight: 700; letter-spacing: -.035em; }
+.pitch-hero { background: #071426; }
+.pitch-product-shadow { box-shadow: 0 24px 70px -28px rgb(30 64 175 / .25); }
+.pitch-delivery-demo { position: relative; isolation: isolate; overflow: hidden; width: 100%; height: calc(100svh - 4.5rem); min-height: 780px; max-height: 1100px; background: #071426; }
+.pitch-street-map { position: absolute; inset: 0; height: 100%; width: 100%; z-index: 0; font-family: inherit; background: #142337; }
+.pitch-street-map .fleet-basemap img.leaflet-tile { filter: saturate(.35) brightness(1.04) contrast(.95); }
+.pitch-street-map .leaflet-control-attribution { font-size: 10px; color: #cbd5e1; background: #0f1e32; padding: 4px 8px; }
+.pitch-street-map .leaflet-control-attribution a { color: #bfdbfe; text-decoration: underline; }
+.pitch-street-map .leaflet-control-attribution a:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.pitch-street-map .pitch-place-label { border: 1px solid #475569; border-radius: 6px; background: #122237; color: #fff; padding: 3px 7px; font: 600 11px ui-sans-serif, system-ui, sans-serif; box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
+.pitch-street-map .pitch-place-label::before { border-bottom-color: #475569; }
+.pitch-map-scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgb(5 17 36 / .92), rgb(5 17 36 / .8) 28%, rgb(5 17 36 / .2) 57%, transparent 75%, rgb(5 17 36 / .55)); }
+.pitch-map-copy { position: relative; z-index: 2; width: min(100% - 2rem, 64rem); margin-inline: auto; padding-top: clamp(36px, 5svh, 64px); text-align: center; color: #fff; }
+.pitch-hero-eyebrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; color: #bfdbfe; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.pitch-map-copy h1 { font-size: clamp(2.5rem, 5.5vw, 5.5rem); font-weight: 700; line-height: 1.04; letter-spacing: -.045em; text-wrap: balance; }
+.pitch-map-copy h1 span { color: #93c5fd; }
+.pitch-hero-description { max-width: 600px; margin: 20px auto 0; font-size: 18px; line-height: 1.6; color: #e2e8f0; text-wrap: balance; }
+.pitch-hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 24px; pointer-events: auto; }
+.pitch-hero-primary, .pitch-hero-secondary { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 10px; border-radius: 10px; padding: 12px 20px; font-size: 14px; font-weight: 600; transition: background-color 160ms ease; }
+.pitch-hero-primary { color: #fff; background: #2563eb; box-shadow: 0 4px 24px rgb(37 99 235 / .25); }
+.pitch-hero-primary:hover { background: #1d4ed8; }
+.pitch-hero-secondary { color: #fff; background: rgb(15 30 51 / .65); border: 1px solid #64748b; }
+.pitch-hero-secondary:hover { background: #233c5b; }
+.pitch-hero-actions a:focus-visible { outline: 2px solid #bfdbfe; outline-offset: 4px; }
+.pitch-map-dock { position: absolute; z-index: 3; bottom: 32px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1.2fr auto 1fr auto; align-items: center; gap: 24px; width: min(100% - 4rem, 75rem); border: 1px solid rgb(148 163 184 / .3); border-radius: 16px; background: rgb(8 24 44 / .92); padding: 18px 22px; box-shadow: 0 8px 32px rgb(0 0 0 / .25); backdrop-filter: blur(12px); }
+.pitch-map-location { display: flex; align-items: center; gap: 10px; color: #bfdbfe; }
+.pitch-map-location > svg { flex-shrink: 0; }
+.pitch-map-location p { font-size: 13px; font-weight: 600; color: #fff; }
+.pitch-map-location span { display: block; margin-top: 4px; font-size: 10px; line-height: 1.5; color: #cbd5e1; }
+.pitch-map-selector { display: flex; gap: 2px; width: fit-content; padding: 3px; border: 1px solid #3c4e66; border-radius: 9px; background: #12263f; }
+.pitch-map-selector button { min-height: 36px; border-radius: 6px; padding: 6px 11px; color: #e2e8f0; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pitch-map-selector button:hover { background: #29466b; }
+.pitch-map-selector button[aria-pressed=true] { color: #fff; background: #2563eb; }
+.pitch-map-selector button:focus-visible, .pitch-map-control:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.pitch-route-statuses { display: flex; gap: 24px; }
+.pitch-route-status { min-width: 110px; }
+.pitch-tiles-status { position: absolute; z-index: 2; left: 50%; top: 55%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); border: 1px solid #475569; border-radius: 8px; background: #0f223b; padding: 8px 12px; font-size: 12px; color: #e2e8f0; }
+.pitch-playback { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pitch-playback-progress { position: absolute; bottom: 0; left: 16px; right: 16px; height: 2px; background: #263e5c; overflow: hidden; }
+.pitch-playback-progress span { display: block; height: 100%; background: #60a5fa; }
+.pitch-playback-dot { width: 6px; height: 6px; border-radius: 50%; background: #94a3b8; }
+.pitch-playback-dot.is-playing { background: #60a5fa; box-shadow: 0 0 0 3px rgb(96 165 250 / .15); }
+.pitch-map-control { display: inline-flex; min-height: 36px; min-width: 36px; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; padding: 6px; color: #e2e8f0; font-size: 11px; font-weight: 600; cursor: pointer; }
+.pitch-map-control:hover { background: #29466b; color: #fff; }
+.pitch-map-control:disabled { cursor: default; color: #94a3b8; }
+@media (max-width: 1199px) {
+  .pitch-map-dock { grid-template-columns: 1fr auto; gap: 14px 24px; }
+  .pitch-map-selector { grid-column: 1; grid-row: 2; }
+  .pitch-route-statuses { grid-column: 2; grid-row: 2; justify-self: end; }
+  .pitch-playback { grid-column: 2; grid-row: 1; flex-direction: row; align-items: center; gap: 14px; }
+}
+@media (max-width: 639px) {
+  .pitch-delivery-demo { min-height: 850px; }
+  .pitch-map-copy { padding-top: 32px; }
+  .pitch-hero-eyebrow { font-size: 10px; margin-bottom: 16px; }
+  .pitch-hero-description { font-size: 15px; margin-top: 16px; }
+  .pitch-hero-actions { gap: 8px; margin-top: 20px; }
+  .pitch-hero-primary, .pitch-hero-secondary { min-height: 44px; font-size: 12px; padding: 10px 13px; gap: 7px; }
+  .pitch-map-dock { width: calc(100% - 32px); bottom: 32px; padding: 12px; gap: 10px; grid-template-columns: 1fr; }
+  .pitch-map-location { grid-column: 1; grid-row: 1; }
+  .pitch-map-selector { grid-row: 2; width: 100%; }
+  .pitch-map-selector button { flex: 1; }
+  .pitch-route-statuses { display: none; }
+  .pitch-playback { grid-column: 1; grid-row: 3; justify-content: space-between; gap: 5px; }
+}
+.pitch-stage, .pitch-distance { transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease; }
+.pitch-image-button:focus-visible { outline-offset: -4px; }
+.pitch-lightbox { position: fixed; inset: 0; margin: auto; width: min(94vw, 1440px); max-width: none; max-height: 94dvh; border: 0; padding: 12px; background: transparent; }
+.pitch-lightbox::backdrop { background: rgb(2 6 23 / .85); backdrop-filter: blur(5px); }
+.pitch-page section[id], .pitch-page main[id] { scroll-margin-top: 6.5rem; }
+.pitch-page code { overflow-wrap: anywhere; font-size: .875em; }
+.pitch-page summary::marker { color: #2563eb; }
+.pitch-page #proof summary::marker { color: #93c5fd; }
+@media (min-width: 768px) { .pitch-container { width: min(100% - 4rem, 75rem); } }
+@media (prefers-reduced-motion: reduce) {
+  .pitch-page *, .pitch-page *::before, .pitch-page *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
