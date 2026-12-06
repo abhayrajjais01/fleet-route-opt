@@ -328,3 +328,34 @@ def test_sequence_gaps_are_for_review_on_postgresql(client, monkeypatch):
     assert pg["status"] == "warn" and pg["ok"] and pg["gaps"] and "aborted transaction" in pg["note"]
     pdf = client.get(f"{API}/audit/report.pdf", headers=h)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+
+
+def test_claude_planner_has_a_short_timeout_and_falls_back(monkeypatch):
+    """A stalled Claude API must not hold the dispatcher: the client gets the configured timeout and one retry,
+    and a timeout falls back to the deterministic planner (plan_with_claude returns None)."""
+    import sys, types
+    from app.services.copilot import optimization_agent as agent
+
+    made = {}
+
+    class APIError(Exception):
+        pass
+
+    class APITimeoutError(APIError):
+        pass
+
+    class FakeMessages:
+        def create(self, **kwargs):
+            raise APITimeoutError("timed out")
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            made.update(kwargs)
+            self.beta = types.SimpleNamespace(messages=FakeMessages())
+
+    fake = types.SimpleNamespace(Anthropic=FakeClient, APIError=APIError, APITimeoutError=APITimeoutError)
+    monkeypatch.setitem(sys.modules, "anthropic", fake)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    ctx = types.SimpleNamespace(routes=[])
+    assert agent.plan_with_claude("V-101 broke down", ctx) is None
+    assert made == {"timeout": 20.0, "max_retries": 1}

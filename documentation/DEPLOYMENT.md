@@ -37,8 +37,14 @@ Open http://localhost. The compose file seeds the demo network (`SEED_DEMO_DATA=
 | `OSRM_TIMEOUT_S` | 6 | 2–3 for a server on the same network |
 | `TRAFFIC_MODEL` | `True` | `True` |
 | `ANTHROPIC_API_KEY` | unset | optional: enables the Claude planner for the Optimization Agent |
+| `LLM_TIMEOUT_S` / `LLM_MAX_RETRIES` | 20 / 1 | how long the Claude planner may take before the deterministic planner answers |
+| `WARM_COPILOT` | `True` | `True`: loads the copilot in the background at startup, so its first request is quick |
+| `SLOW_REQUEST_MS` | 1000 | requests slower than this are logged with their SQL statement count |
 | `SEED_DEMO_DATA` | `false` | `false` (`true` on a demo deployment; `reset` for one deploy to start the demo over) |
 | `WEB_CONCURRENCY` | 2 | about 2 × CPU cores |
+
+Every API response carries a `Server-Timing` header (database time and statement count), shown in Chrome DevTools
+under Network > Timing. Keep the API server in the same region as the database: each SQL statement is a round trip.
 
 Frontend build arguments: `VITE_API_URL` (empty behind Nginx, else the API origin) and `VITE_DEMO_MODE`
 (`false` hides demo mode on the login page).

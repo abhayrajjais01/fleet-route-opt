@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     ROAD_ROUTING: str = "osrm"
     OSRM_URL: str = "https://router.project-osrm.org"
     OSRM_TIMEOUT_S: float = 6.0
+    # The copilot's Claude call: give up after this long (one retry), then use the deterministic planner.
+    LLM_TIMEOUT_S: float = 20.0
+    LLM_MAX_RETRIES: int = 1
+    # Load the copilot in the background at startup instead of on its first request.
+    WARM_COPILOT: bool = True
+    # Requests slower than this are logged with their SQL statement count (and every response has Server-Timing).
+    SLOW_REQUEST_MS: float = 1000.0
     # Time-of-day congestion (rush hours) applied to every drive time; see services/optimizer/traffic.py.
     TRAFFIC_MODEL: bool = True
     # Local time zone of the operation: report dates and delivery windows are in this zone.

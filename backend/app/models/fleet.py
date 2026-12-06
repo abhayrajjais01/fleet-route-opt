@@ -132,7 +132,7 @@ class Driver(Base, TimestampMixin):
     __tablename__ = "drivers"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True) # Link to auth User
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True) # Link to auth User
     full_name = Column(String(255), nullable=False, index=True)
     license_number = Column(String(100), unique=True, nullable=False, index=True)
     license_type = Column(Enum(LicenseType), default=LicenseType.COMMERCIAL, nullable=False)
@@ -144,7 +144,7 @@ class Driver(Base, TimestampMixin):
     hazmat_endorsed = Column(Boolean, default=False, server_default=false(), nullable=False)
 
     assigned_hub_id = Column(Integer, ForeignKey("hubs.id", ondelete="CASCADE"), nullable=False)
-    current_vehicle_id = Column(Integer, ForeignKey("vehicles.id", ondelete="SET NULL"), nullable=True)
+    current_vehicle_id = Column(Integer, ForeignKey("vehicles.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # SQL Constraint enforcing legal DOT maximum daily driving hour boundaries (1 to 14 hrs)
     __table_args__ = (

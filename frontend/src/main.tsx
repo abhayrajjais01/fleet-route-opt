@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App'
+import Root from './Root'
 import './index.css'
 
 // After a deploy, a tab opened earlier still asks for the previous build's page files, which no longer exist.
@@ -19,6 +19,6 @@ window.addEventListener('vite:preloadError', event => {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>,
 )

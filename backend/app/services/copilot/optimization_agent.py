@@ -31,6 +31,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from app.core.config import settings
 from app.core.logging import logger
 from app.services.optimizer.eta_engine import RouteEvaluation, recalculate
 from app.services.optimizer.vrptw_solver import Stop, VehicleSpec, solve
@@ -464,7 +465,9 @@ def plan_with_claude(message: str, ctx: FleetContext) -> Optional[Tuple[str, str
         return None
     fleet = "\n".join(f"- {r.label} (id {r.vehicle.id}): {len(_pending(r))} stops left" for r in ctx.routes)
     try:
-        client = anthropic.Anthropic()
+        # The SDK defaults (10 minutes, 2 retries) could hold a dispatcher for half an hour if the API stalls. A timeout
+        # raises APITimeoutError, an APIError, so the deterministic planner below takes over.
+        client = anthropic.Anthropic(timeout=settings.LLM_TIMEOUT_S, max_retries=settings.LLM_MAX_RETRIES)
         response = client.beta.messages.create(
             model=CLAUDE_MODEL,
             max_tokens=2000,
