@@ -1,0 +1,181 @@
+- complementary "Main navigation":
+  - paragraph: FleetOps
+  - paragraph: AI Route Optimizer
+  - navigation:
+    - paragraph: Operations
+    - button "AI Command":
+      - generic: AI Command
+    - button "Shipments 11":
+      - generic: Shipments
+      - generic: "11"
+    - button "Route Planner":
+      - generic: Route Planner
+    - button "Live Tracking":
+      - generic: Live Tracking
+    - button "Network Map":
+      - generic: Network Map
+    - paragraph: Assets & policy
+    - button "Fleet Assets":
+      - generic: Fleet Assets
+    - button "Compliance":
+      - generic: Compliance
+    - paragraph: Governance
+    - button "Executive KPIs":
+      - generic: Executive KPIs
+    - button "Reports" [active]:
+      - generic: Reports
+    - button "Audit Log":
+      - generic: Audit Log
+    - button "Users":
+      - generic: Users
+  - generic: Backend API
+  - generic: Online
+  - generic: Distance engine
+  - generic: Ready
+  - generic: RAG knowledge base
+  - generic: Grounded
+- banner:
+  - button "Close navigation" [expanded]:
+  - paragraph: Reports
+  - paragraph: Governance · Mumbai–Pune network
+  - button "11 unassigned · plan now": 11 unassigned · plan now
+  - button "Open the AI Copilot":
+    - generic: ✦
+    - generic: AI Copilot
+  - button "Account":
+    - generic: C(
+    - generic: Chief Dispatch Officer (Admin)
+    - generic: admin
+- main:
+  - button "7 days"
+  - button "14 days"
+  - button "30 days"
+  - button "60 days"
+  - combobox "All hubs":
+    - option "All hubs" [selected]
+    - option "HUB-MUM-01"
+    - option "HUB-NV-02"
+  - combobox "All vehicle types":
+    - option "All vehicle types" [selected]
+    - option "box truck"
+    - option "ev"
+    - option "van"
+  - combobox "All drivers":
+    - option "All drivers" [selected]
+    - option "Priya Mehta"
+    - option "Rajesh Kumar"
+    - option "Vikramjit Singh"
+  - combobox "Best available data":
+    - option "Best available data" [selected]
+    - option "Recorded trips only"
+    - option "Simulated history"
+  - button "Export CSV"
+  - button "Export Excel"
+  - button "Download PDF summary"
+  - paragraph:
+    - generic: Real trips
+    - generic: "Recorded trips: 3 trips and 6 stops completed in the driver app · 3 trips, 6 deliveries. Costs assume fuel ₹95/L and driver ₹250/h."
+  - generic "Stops delivered inside the window and in full, as a share of all stops":
+    - paragraph: OTIF
+    - paragraph: 83.3%
+    - paragraph: Stops delivered inside the window and in full, as a share of all stops
+  - generic "Stops whose actual arrival was before the window closed":
+    - paragraph: On time
+    - paragraph: 83.3%
+    - paragraph: Stops whose actual arrival was before the window closed
+  - generic "Stops that arrived after the window closed":
+    - paragraph: SLA breaches
+    - paragraph: 0%
+    - paragraph: Stops that arrived after the window closed
+  - generic "Mean trip duration from hub departure to hub return":
+    - paragraph: Avg trip time
+    - paragraph: 1.9 h
+    - paragraph: Mean trip duration from hub departure to hub return
+  - generic "Separate-trip km divided by actual km (higher means more consolidation)":
+    - paragraph: Route efficiency
+    - paragraph: 1.25×
+    - paragraph: Separate-trip km divided by actual km (higher means more consolidation)
+  - generic "Litres of fuel per 100 km driven":
+    - paragraph: Fuel burn
+    - paragraph: 7.86 L/100km
+    - paragraph: Litres of fuel per 100 km driven
+  - generic "(Fuel + driver cost) per tonne-km moved; tonne-km assumes a linear unload over the route":
+    - paragraph: Cost per ton-km
+    - paragraph: ₹81.65
+    - paragraph: (Fuel + driver cost) per tonne-km moved; tonne-km assumes a linear unload over the route
+  - generic "Trip load as a share of vehicle payload":
+    - paragraph: Fleet utilisation
+    - paragraph: 32.5%
+    - paragraph: Trip load as a share of vehicle payload
+  - generic "Extra pay for hours beyond an 8-hour shift (overtime at twice the ordinary rate, MTW Act 1961 s.27)":
+    - paragraph: Driver overtime
+    - paragraph: ₹0
+    - paragraph: Extra pay for hours beyond an 8-hour shift (overtime at twice the ordinary rate, MTW Act 1961 s.27)
+  - generic "Diesel 2.68 kg CO2 per litre; EVs 0.17 kWh/km on India's grid at 0.716 kg CO2 per kWh":
+    - paragraph: CO₂ emitted
+    - paragraph: 27 kg
+    - paragraph: Diesel 2.68 kg CO2 per litre; EVs 0.17 kWh/km on India's grid at 0.716 kg CO2 per kWh
+  - generic "Cost saved by combining deliveries, versus a separate round trip to each customer":
+    - paragraph: Saved by consolidation
+    - paragraph: ₹530
+    - paragraph: Cost saved by combining deliveries, versus a separate round trip to each customer
+  - paragraph: OTIF by day
+  - paragraph: Share of deliveries on time and in full
+  - img "Daily OTIF percentage":
+    - generic: 70%
+    - generic: 85%
+    - generic: 100%
+    - generic: 12-04
+  - paragraph: By hub
+  - table:
+    - rowgroup:
+      - row "Hub OTIF Trips ₹/ton-km":
+        - columnheader "Hub"
+        - columnheader "OTIF"
+        - columnheader "Trips"
+        - columnheader "₹/ton-km"
+    - rowgroup:
+      - row "HUB-MUM-01 75% 2 91.41":
+        - cell "HUB-MUM-01"
+        - cell "75%":
+          - generic: 75%
+        - cell "2"
+        - cell "91.41"
+      - row "HUB-NV-02 100% 1 53.31":
+        - cell "HUB-NV-02"
+        - cell "100%":
+          - generic: 100%
+        - cell "1"
+        - cell "53.31"
+  - paragraph: By vehicle type
+  - table:
+    - rowgroup:
+      - row "box truck 11.76 L/100km 16.3% full":
+        - cell "box truck"
+        - cell "11.76 L/100km"
+        - cell "16.3% full"
+      - row "ev 0 L/100km 60% full":
+        - cell "ev"
+        - cell "0 L/100km"
+        - cell "60% full"
+      - row "van 7.04 L/100km 21.3% full":
+        - cell "van"
+        - cell "7.04 L/100km"
+        - cell "21.3% full"
+- complementary:
+  - generic: ✦
+  - heading "LangGraph AI Copilot StateGraph" [level=2]:
+    - text: LangGraph AI Copilot
+    - generic: StateGraph
+  - paragraph: Zero-Hallucination Guardrails & Policy Agent
+  - button "✕"
+  - generic: Hello Dispatcher! I am your AI Copilot powered by LangGraph Multi-Agent StateGraph and verified RAG SOP knowledge base. How can I assist with routes, compliance, or fleet disruptions?
+  - generic: 00:56
+  - button "MH-02-EE-1001 broke down near Sion"
+  - button "MH-02-EE-1001 stuck in traffic, 45 min delay"
+  - button "What is the maximum driver driving limit before mandatory rest?"
+  - button "What are the cold chain temperature transit holdover rules?"
+  - button "Can we co-load Class 3 flammable liquids with oxidizers?"
+  - button "Show all unassigned high priority shipments needing routing"
+  - textbox "Ask Copilot about SOPs, Hazmat, HOS, or fleet status..."
+  - button "Send" [disabled]

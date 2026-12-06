@@ -1,0 +1,123 @@
+- complementary "Main navigation":
+  - paragraph: FleetOps
+  - paragraph: AI Route Optimizer
+  - navigation:
+    - paragraph: Operations
+    - button "AI Command":
+      - generic: AI Command
+    - button "Shipments 11":
+      - generic: Shipments
+      - generic: "11"
+    - button "Route Planner":
+      - generic: Route Planner
+    - button "Live Tracking":
+      - generic: Live Tracking
+    - button "Network Map":
+      - generic: Network Map
+    - paragraph: Assets & policy
+    - button "Fleet Assets":
+      - generic: Fleet Assets
+    - button "Compliance":
+      - generic: Compliance
+    - paragraph: Governance
+    - button "Executive KPIs":
+      - generic: Executive KPIs
+    - button "Reports":
+      - generic: Reports
+    - button "Audit Log":
+      - generic: Audit Log
+    - button "Users":
+      - generic: Users
+  - generic: Backend API
+  - generic: Online
+  - generic: Distance engine
+  - generic: Ready
+  - generic: RAG knowledge base
+  - generic: Grounded
+- banner:
+  - button "Close navigation" [expanded]:
+  - paragraph: Live Tracking
+  - paragraph: Operations · Mumbai–Pune network
+  - button "11 unassigned · plan now": 11 unassigned · plan now
+  - button "Open the AI Copilot":
+    - generic: ✦
+    - generic: AI Copilot
+  - button "Account":
+    - generic: C(
+    - generic: Chief Dispatch Officer (Admin)
+    - generic: admin
+- main:
+  - region "Map"
+  - button:
+  - button:
+  - button:
+  - button:
+  - button "HUB-MUM-01":
+    - generic: HUB-MUM-01
+  - button "HUB-NV-02":
+    - generic: HUB-NV-02
+  - button "Zoom in": +
+  - button "Zoom out": −
+  - link "Leaflet":
+    - /url: https://leafletjs.com
+    - text: Leaflet
+  - button "Alert sound off"
+  - paragraph: Fleet telemetry
+  - paragraph: 3 on the road · 5/11 delivered
+  - 'button "MH-04-AB-2045 · Vikramjit Singh On the road 68% 1/3 stops Next: Tata CLiQ · 10:54"':
+    - generic: MH-04-AB-2045
+    - generic: ·
+    - generic: Vikramjit Singh
+    - generic: On the road
+    - generic: 68%
+    - generic: 1/3 stops
+    - generic: "Next: Tata CLiQ · 10:54"
+  - 'button "MH-02-EE-1001 · Rajesh Kumar On the road 83% 2/3 stops Next: Nykaa Warehouse · 10:28"':
+    - generic: MH-02-EE-1001
+    - generic: ·
+    - generic: Rajesh Kumar
+    - generic: On the road
+    - generic: 83%
+    - generic: 2/3 stops
+    - generic: "Next: Nykaa Warehouse · 10:28"
+  - 'button "MH-01-EV-8822 · Priya Mehta On the road 77% 2/3 stops Next: Godrej Appliance · 10:43"':
+    - generic: MH-01-EV-8822
+    - generic: ·
+    - generic: Priya Mehta
+    - generic: On the road
+    - generic: 77%
+    - generic: 2/3 stops
+    - generic: "Next: Godrej Appliance · 10:43"
+  - 'button "MH-43-BX-3310 · Imran Shaikh Scheduled 0% 0/2 stops Next: Haldiram''s Foods · 13:41"':
+    - generic: MH-43-BX-3310
+    - generic: ·
+    - generic: Imran Shaikh
+    - generic: Scheduled
+    - generic: 0%
+    - generic: 0/2 stops
+    - generic: "Next: Haldiram's Foods · 13:41"
+  - button "Space to play / pause" [active]:
+  - generic: 10:56
+  - slider: "656"
+  - button "1×"
+  - button "30×"
+  - button "120×"
+  - button "600×"
+  - button "Reset"
+- complementary:
+  - generic: ✦
+  - heading "LangGraph AI Copilot StateGraph" [level=2]:
+    - text: LangGraph AI Copilot
+    - generic: StateGraph
+  - paragraph: Zero-Hallucination Guardrails & Policy Agent
+  - button "✕"
+  - generic: Hello Dispatcher! I am your AI Copilot powered by LangGraph Multi-Agent StateGraph and verified RAG SOP knowledge base. How can I assist with routes, compliance, or fleet disruptions?
+  - generic: 01:05
+  - button "MH-02-EE-1001 broke down near Sion"
+  - button "MH-02-EE-1001 stuck in traffic, 45 min delay"
+  - button "What is the maximum driver driving limit before mandatory rest?"
+  - button "What are the cold chain temperature transit holdover rules?"
+  - button "Can we co-load Class 3 flammable liquids with oxidizers?"
+  - button "Show all unassigned high priority shipments needing routing"
+  - textbox "Ask Copilot about SOPs, Hazmat, HOS, or fleet status..."
+  - button "Send" [disabled]
