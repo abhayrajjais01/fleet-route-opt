@@ -84,6 +84,7 @@ export default function LoginPage({ onSession, notice }: { onSession: (s: Sessio
             <div className="leading-tight"><p className="font-bold">FleetOps</p><p className="text-[11px] text-slate-500">AI Route Optimizer</p></div>
           </div>
 
+          <a href="/pitch" className="mb-5 inline-block rounded text-sm font-medium text-violet-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700">About FleetOps</a>
           <h2 className="text-2xl font-bold tracking-tight">Sign in</h2>
           <p className="mt-1 text-sm text-slate-500">Use the account your administrator created for you.</p>
 

@@ -1,0 +1,203 @@
+- complementary "Main navigation":
+  - paragraph: FleetOps
+  - paragraph: AI Route Optimizer
+  - navigation:
+    - paragraph: Operations
+    - button "AI Command":
+      - generic: AI Command
+    - button "Shipments 11":
+      - generic: Shipments
+      - generic: "11"
+    - button "Route Planner":
+      - generic: Route Planner
+    - button "Live Tracking":
+      - generic: Live Tracking
+    - button "Network Map":
+      - generic: Network Map
+    - paragraph: Assets & policy
+    - button "Fleet Assets":
+      - generic: Fleet Assets
+    - button "Compliance":
+      - generic: Compliance
+    - paragraph: Governance
+    - button "Executive KPIs":
+      - generic: Executive KPIs
+    - button "Reports":
+      - generic: Reports
+    - button "Audit Log":
+      - generic: Audit Log
+    - button "Users":
+      - generic: Users
+  - generic: Backend API
+  - generic: Online
+  - generic: Distance engine
+  - generic: Ready
+  - generic: RAG knowledge base
+  - generic: Grounded
+- banner:
+  - button "Close navigation" [expanded]:
+  - paragraph: Route Planner
+  - paragraph: Operations · Mumbai–Pune network
+  - button "11 unassigned · plan now": 11 unassigned · plan now
+  - button "Open the AI Copilot":
+    - generic: ✦
+    - generic: AI Copilot
+  - button "Account":
+    - generic: C(
+    - generic: Chief Dispatch Officer (Admin)
+    - generic: admin
+- main:
+  - region "Map"
+  - button:
+  - button:
+  - button:
+  - button "HUB-MUM-01":
+    - generic: HUB-MUM-01
+  - button "Zoom in": +
+  - button "Zoom out": −
+  - link "Leaflet":
+    - /url: https://leafletjs.com
+    - text: Leaflet
+  - button "Mumbai Central"
+  - button "Navi Mumbai"
+  - button "Pune Regional"
+  - text: Vehicles leave at
+  - textbox "Vehicles leave at": 08:30
+  - paragraph: Open orders · 8
+  - button "+ Add sample orders"
+  - generic: Load 444 of 1,500 kg
+  - generic: 3.5 of 12.0 m³
+  - meter "Load against the ticked vehicles' capacity"
+  - checkbox "Plan Asian Paints (sample)"
+  - generic: Asian Paints (sample)
+  - generic: 319 kg · 11:00–15:00
+  - 'generic "Dangerous goods (Class 3 · Flammable liquid). Handle with care: hazmat-endorsed driver, placards on the vehicle, and segregation from incompatible classes (SOP-HZ-001)."':
+    - text: Hazmat · Class 3 · Flammable liquid · handle with care
+  - checkbox "Plan Croma (sample)"
+  - generic: Croma (sample)
+  - generic: 102 kg · 08:30–11:00
+  - generic: Closer to Navi Mumbai Distribution Center (about 1 km vs 15 km)
+  - button "Move to HUB-NV-02"
+  - checkbox "Plan Decathlon (sample)"
+  - generic: Decathlon (sample)
+  - generic: 262 kg · 09:00–12:00
+  - generic: Closer to Navi Mumbai Distribution Center (about 5 km vs 14 km)
+  - button "Move to HUB-NV-02"
+  - checkbox "Plan Big Basket (sample)"
+  - generic: Big Basket (sample)
+  - generic: 388 kg · 10:00–13:00 · high
+  - generic: Closer to Navi Mumbai Distribution Center (about 7 km vs 21 km)
+  - button "Move to HUB-NV-02"
+  - checkbox "Plan Zepto (sample)"
+  - generic: Zepto (sample)
+  - generic: 203 kg · 12:00–17:00 · express
+  - generic: Closer to Navi Mumbai Distribution Center (about 9 km vs 14 km)
+  - button "Move to HUB-NV-02"
+  - checkbox "Plan Blinkit (sample)" [checked]
+  - generic: Blinkit (sample)
+  - generic: 208 kg · 08:30–11:00
+  - checkbox "Plan Lenskart (sample)" [checked]
+  - generic: Lenskart (sample)
+  - generic: 93 kg · 09:00–12:00
+  - generic: Closer to Navi Mumbai Distribution Center (about 2 km vs 16 km)
+  - button "Move to HUB-NV-02"
+  - checkbox "Plan Pepperfry (sample)" [checked]
+  - generic: Pepperfry (sample)
+  - generic: 143 kg · 10:00–13:00 · high
+  - paragraph: Vehicles · 2
+  - checkbox "Alpha Prime Van MH-02-EE-1001 · 1500 kg · on a trip (plans its next run)" [checked]
+  - generic: Alpha Prime Van
+  - generic: MH-02-EE-1001 · 1500 kg · on a trip (plans its next run)
+  - checkbox "Heavy Box Carrier MH-04-AB-2045 · 3500 kg · on a trip (plans its next run)"
+  - generic: Heavy Box Carrier
+  - generic: MH-04-AB-2045 · 3500 kg · on a trip (plans its next run)
+  - paragraph: Drivers · 2
+  - 'checkbox "Available: Rajesh Kumar" [disabled]'
+  - text: Rajesh Kumar
+  - generic: ★4.8
+  - generic: on a trip · hazmat ✓
+  - 'checkbox "Available: Vikramjit Singh" [disabled]'
+  - text: Vikramjit Singh
+  - generic: ★4.6
+  - generic: on a trip
+  - button "Re-optimize"
+  - paragraph: "1"
+  - paragraph: routes
+  - paragraph: 53 km
+  - paragraph: vs 73 km separately
+  - paragraph: "0"
+  - paragraph: late stops
+  - paragraph:
+    - text: Operating cost ₹1,053 · 10 kg CO₂
+    - generic: · saves ₹384 and 4 kg CO₂ vs separate trips
+  - paragraph: Planned on real road distances · solved in 577 ms
+  - generic: MH-02-EE-1001
+  - combobox "Driver for MH-02-EE-1001":
+    - 'option "No driver: choose one" [selected]'
+    - option "Rajesh Kumar ★4.8"
+    - option "Vikramjit Singh ★4.6 · on a trip (override)"
+  - generic: 30% full
+  - paragraph: 53.2 km · 2h 47m · back 11:17
+  - button "Checks · 2 of 5 OK":
+    - generic: Checks · 2 of 5 OK
+  - button "Fits the vehicle OK":
+    - generic: Fits the vehicle
+    - generic: OK
+  - button "Driver has the hours Blocked":
+    - generic: Driver has the hours
+    - generic: Blocked
+  - button "Arrives inside the delivery windows Review":
+    - generic: Arrives inside the delivery windows
+    - generic: Review
+  - button "Vehicle is ready Review":
+    - generic: Vehicle is ready
+    - generic: Review
+  - button "Dangerous goods handled safely OK":
+    - generic: Dangerous goods handled safely
+    - generic: OK
+  - list:
+    - generic: ⋮⋮
+    - generic: "1"
+    - paragraph: Lenskart (sample)
+    - paragraph: window 09:00–12:00
+    - paragraph: 09:26
+    - button "Move up" [disabled]: ▲
+    - button "Move down": ▼
+    - generic: ⋮⋮
+    - generic: "2"
+    - paragraph: Pepperfry (sample)
+    - paragraph: window 10:00–13:00
+    - paragraph: 10:24
+    - button "Move up": ▲
+    - button "Move down": ▼
+    - generic: ⋮⋮
+    - generic: "3"
+    - paragraph: Blinkit (sample)
+    - paragraph: window 08:30–11:00
+    - paragraph: 10:55
+    - paragraph: tight
+    - button "Move up": ▲
+    - button "Move down" [disabled]: ▼
+  - button "Explain route"
+  - button "Print manifest"
+  - button "Plan B if it breaks down"
+  - paragraph: Drag stops to re-order them, including onto another vehicle. ETAs update instantly · solved in 577.5 ms.
+  - paragraph: MH-02-EE-1001 has no driver on duty
+  - button "Approve & dispatch 1 route" [disabled]
+- complementary:
+  - generic: ✦
+  - heading "LangGraph AI Copilot StateGraph" [level=2]:
+    - text: LangGraph AI Copilot
+    - generic: StateGraph
+  - paragraph: Zero-Hallucination Guardrails & Policy Agent
+  - button "✕"
+  - generic: Hello Dispatcher! I am your AI Copilot powered by LangGraph Multi-Agent StateGraph and verified RAG SOP knowledge base. How can I assist with routes, compliance, or fleet disruptions?
+  - generic: 01:05
+  - button "MH-02-EE-1001 broke down near Sion"
+  - button "MH-02-EE-1001 stuck in traffic, 45 min delay"
+  - button "What is the maximum driver driving limit before mandatory rest?"
+  - button "What are the cold chain temperature transit holdover rules?"
+  - button "Can we co-load Class 3 flammable liquids with oxidizers?"
+  - button "Show all unassigned high priority shipments needing routing"
+  - textbox "Ask Copilot about SOPs, Hazmat, HOS, or fleet status..."
+  - button "Send" [disabled]

@@ -1,6 +1,5 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App'
 import './index.css'
 
 // After a deploy, a tab opened earlier still asks for the previous build's page files, which no longer exist.
@@ -17,8 +16,16 @@ window.addEventListener('vite:preloadError', event => {
   window.location.reload()
 })
 
+// The public pitch never mounts App, restores a session or requests fleet data.
+// Keep the existing app and its remote font stylesheet off this public path.
+const isPitchPage = window.location.pathname === '/pitch'
+const { default: Page } = isPitchPage
+  ? await import('./components/pitch/PitchPage')
+  : await import('./App')
+if (!isPitchPage) await import('./app-fonts.css')
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <Page />
   </React.StrictMode>,
 )
