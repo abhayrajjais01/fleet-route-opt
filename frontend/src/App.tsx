@@ -9,9 +9,8 @@ import CopilotSlidingDrawer from './components/copilot/CopilotSlidingDrawer'
 import type { RouteDispatch } from './components/routes/RoutePlannerSection'
 import AuditCompliancePanel from './components/audit/AuditCompliancePanel'
 import { applyAcceptedProposal } from './lib/proposalsApi'
-import LoginPage from './components/auth/LoginPage'
 import ChangePassword from './components/auth/ChangePassword'
-import { activate, initials, restore, type Session } from './lib/session'
+import { initials, type Session } from './lib/session'
 import { ACCESS_NOTE, accountEmail, accountFor, appAccess, profileFor } from './lib/driverAccess'
 import { deliverySuccess, planChange, proofMethod, proofTime, saveError, shipmentsApi, type PlanState } from './lib/shipmentsApi'
 import { arriveAtStop, deliveryProof, departShipment } from './lib/transitApi'
@@ -19,6 +18,8 @@ import { downloadFile } from './lib/download'
 import { PLACES } from './lib/places'
 import { outsideReason } from './lib/serviceArea'
 import { fleetApi, type Extras, type NewUser, type Roster } from './lib/fleetApi'
+import { keep } from './lib/sameData'
+import { useShowMore } from './components/common/ShowMore'
 import type { UserRole, VehicleType, VehicleStatus, DriverStatus, LicenseType, ShipmentStatus, ShipmentPriority, AuditAction, AdminSection, Vehicle, Driver, Hub, Shipment, User, AuditEntry } from './lib/types'
 
 // Week 15 (Track B): sections load on first visit, so the first screen ships without the maps, charts and planners.
@@ -593,6 +594,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
     const q = search.toLowerCase()
     return (statusFilter === 'ALL' || s.status === statusFilter) && (s.tracking_number.toLowerCase().includes(q) || s.customer_name.toLowerCase().includes(q))
   })
+  const rows = useShowMore(filt, `${search}|${statusFilter}`, s => s.id === justAdded)
 
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -974,7 +976,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-slate-50 z-10"><tr className="border-b border-slate-200">{['Tracking #', 'Customer', 'Destination', 'Weight', 'Priority', 'Window', 'Status', 'Hub', ''].map(h => <th key={h} className="text-left text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-4 py-2.5 whitespace-nowrap">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {filt.map(s => (
+            {rows.shown.map(s => (
               <tr key={s.id} className={`hover:bg-slate-50 group transition-colors ${justAdded === s.id ? 'bg-blue-50' : ''}`}>
                 <td className="px-4 py-3 whitespace-nowrap font-mono font-bold text-blue-700">{s.tracking_number}</td>
                 <td className="px-4 py-3 font-medium text-slate-800">{s.customer_name}{s.hazard_class && <span className="block mt-1"><HazmatTag hazardClass={s.hazard_class} compact /></span>}</td>
@@ -998,6 +1000,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
             ))}
           </tbody>
         </table>
+        {rows.footer}
       </div>
 
       {batchModal && (
@@ -1133,6 +1136,7 @@ function ShipmentsSection({ shipments, setShipments, hubs, addAudit, onTriggerWo
 function AuditSection({ entries, authToken, canReport }: { entries: AuditEntry[]; authToken: string | null; canReport: boolean }) {
   const [filter, setFilter] = useState('ALL')
   const filt = entries.filter(e => filter === 'ALL' || e.action_type === filter)
+  const rows = useShowMore(filt, filter)
   const actionColor: Record<string, string> = { ROUTE_MODIFIED: '#2563eb', STATUS_CHANGE: '#7c3aed', COPILOT_OVERRIDE: '#d97706', DISPATCH_APPROVED: '#15803d', ASSET_CREATED: '#0891b2', ASSET_DELETED: '#dc2626' }
   return (
     <div className="flex flex-col h-full overflow-hidden">
@@ -1148,7 +1152,7 @@ function AuditSection({ entries, authToken, canReport }: { entries: AuditEntry[]
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-slate-50 z-10"><tr className="border-b border-slate-200">{['#', 'Timestamp', 'Actor', 'Action', 'Entity', 'Details'].map(h => <th key={h} className="text-left text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-4 py-2.5 whitespace-nowrap">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {filt.map(e => (
+            {rows.shown.map(e => (
               <tr key={e.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3 whitespace-nowrap font-mono text-slate-400">#{e.id}</td>
                 <td className="px-4 py-3 whitespace-nowrap font-mono text-slate-500 whitespace-nowrap">{e.timestamp}</td>
@@ -1160,6 +1164,7 @@ function AuditSection({ entries, authToken, canReport }: { entries: AuditEntry[]
             ))}
           </tbody>
         </table>
+        {rows.footer}
       </div>
     </div>
   )
@@ -1465,39 +1470,8 @@ function homeSection(role: UserRole): AdminSection {
   return role === 'DRIVER' ? 'tracking' : (ALL_NAV.find(n => n.roles.includes(role))?.id ?? 'dashboard')
 }
 
-// ─── ROOT: login page, then the workspace for a signed-in account or demo mode ───────────────
-export default function App() {
-  // undefined while the stored session is being checked; null at the login page.
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
-  const [notice, setNotice] = useState<string | null>(null)
-
-  useEffect(() => {
-    restore().then(({ session: s, notice: reason }) => {
-      if (reason) setNotice(reason)
-      setSession(activate(s))
-    })
-  }, [])
-
-  if (session === undefined) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
-        <span className="w-5 h-5 rounded-full border-2 border-slate-300 border-t-slate-600 animate-spin" aria-hidden />
-        <span className="sr-only">Loading…</span>
-      </div>
-    )
-  }
-  if (session === null) {
-    return <LoginPage notice={notice} onSession={s => { setNotice(null); setSession(activate(s)) }} />
-  }
-  const key = session.mode === 'user' ? `user:${session.user.id}` : 'demo'
-  const signOut = () => { activate(null); setSession(null) }
-  if (session.mode === 'user' && session.user.must_change_password) {
-    return <ChangePassword session={session} required onDone={s => setSession(activate(s))} onCancel={signOut} />
-  }
-  return <Workspace key={key} session={session} onSignOut={signOut} onSession={s => setSession(activate(s))} />
-}
-
-function Workspace({ session, onSignOut, onSession }: { session: Session; onSignOut: () => void; onSession: (s: Session) => void }) {
+// ─── WORKSPACE: everything after sign-in (Root.tsx shows the login page and loads this module) ───────────
+export default function Workspace({ session, onSignOut, onSession }: { session: Session; onSignOut: () => void; onSession: (s: Session) => void }) {
   const [changingPassword, setChangingPassword] = useState(false)
   const isDemo = session.mode === 'demo'
   const initialRole: UserRole = session.mode === 'user' ? session.user.role : session.startRole
@@ -1558,11 +1532,12 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
   // seconds, so dispatchers share one plan. Drivers load their own manifest instead.
   const seesPlan = activeRole !== 'DRIVER'
   const saves = useRef(0)       // counts local saves: a refresh that started before one finished is stale, and dropped
+  // A reload that brings back what is already on screen keeps the old arrays, so React skips re-rendering the app.
   function applyRoster(r: Roster) {
-    setHubs(r.hubs)
-    setVehicles(prev => r.vehicles.map(v => ({ ...v, fuel_pct: prev.find(x => x.plate_number === v.plate_number)?.fuel_pct ?? v.fuel_pct })))
-    setDrivers(r.drivers)
-    setUsers(r.users ?? [])
+    setHubs(prev => keep(prev, r.hubs))
+    setVehicles(prev => keep(prev, r.vehicles.map(v => ({ ...v, fuel_pct: prev.find(x => x.plate_number === v.plate_number)?.fuel_pct ?? v.fuel_pct }))))
+    setDrivers(prev => keep(prev, r.drivers))
+    setUsers(prev => keep(prev, r.users ?? []))
   }
   async function refresh() {
     if (!authToken) return
@@ -1570,8 +1545,8 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
     const [r, list] = await Promise.all([fleetApi.load(authToken, activeRole === 'ADMIN', extras), seesPlan ? shipmentsApi.list(authToken) : Promise.resolve(null)])
     if (started !== saves.current) return
     applyRoster(r)
-    if (list) setShipments(list)
-    setRoster({ source: 'server' })
+    if (list) setShipments(prev => keep(prev, list))
+    setRoster(prev => (prev.source === 'server' && !prev.error ? prev : { source: 'server' }))
   }
   const refreshRef = useRef(refresh)
   refreshRef.current = refresh

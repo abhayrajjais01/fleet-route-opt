@@ -104,6 +104,7 @@ def apply_database_migrations() -> None:
     """
     _add_missing_columns()
     _make_timestamps_tz_aware()
+    _add_missing_indexes()
 
     if engine.dialect.name == "postgresql":
         try:
@@ -131,6 +132,24 @@ _ADDED_COLUMNS = [
 
 
 # Columns the models declare DateTime(timezone=True) that an earlier migration added without a time zone.
+# Indexes the models declare on tables that already existed without them (create_all() only indexes new tables).
+# Named as SQLAlchemy names index=True columns, so a fresh database and an upgraded one end up the same.
+_ADDED_INDEXES = [
+    ("ix_drivers_user_id", "drivers", "user_id"),                         # which driver profile a login belongs to
+    ("ix_drivers_current_vehicle_id", "drivers", "current_vehicle_id"),   # who drives a vehicle (every dispatch check)
+]
+
+
+def _add_missing_indexes() -> None:
+    try:
+        with engine.connect() as conn:
+            for name, table, column in _ADDED_INDEXES:
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({column})"))
+            conn.commit()
+    except Exception as e:
+        logger.warning(f"Index migration notice: {e}")
+
+
 _TZ_AWARE_COLUMNS = [("users", "reset_requested_at")]
 
 
