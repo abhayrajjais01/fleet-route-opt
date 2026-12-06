@@ -1,0 +1,6 @@
+Command: python3 -c "import math; print(math.factorial(50))"
+
+50! = 30414093201713378043612608166064768844377641568960512000000000000
+
+For fifty distinct orders, this counts visit permutations before fleet or delivery constraints.
+It is not a count of feasible fleet assignments and is not an optimality claim.
