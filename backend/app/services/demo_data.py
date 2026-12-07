@@ -63,6 +63,10 @@ USERS = [
     ("neha@fleetopt.io", "Neha Kulkarni", UserRole.DRIVER),
 ]
 
+# These accounts share one published password (the frontend signs in with them in demo mode), so anything they can
+# read is effectively public. Endpoints holding personal data refuse them (see api/v1/demo_requests.py).
+PUBLISHED_DEMO_EMAILS = frozenset(email for email, _, _ in USERS)
+
 HUBS = [
     dict(code="HUB-MUM-01", name="Mumbai Central Depot", address="Plot 45, MIDC, Andheri East, Mumbai", latitude=19.1136, longitude=72.8697,
          contact_phone="+91-22-2820-1100", operating_hours="06:00-22:00"),
