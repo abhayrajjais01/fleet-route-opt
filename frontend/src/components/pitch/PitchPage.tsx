@@ -54,7 +54,7 @@ export default function PitchPage() {
 
   return <div className="pitch-page min-h-screen bg-white text-slate-900">
     <a href="#pitch-main" className={`fixed left-4 top-4 z-50 -translate-y-24 rounded-lg bg-white px-4 py-3 font-semibold shadow-lg focus:translate-y-0 ${focus}`}>Skip to content</a>
-    <PitchHeader />
+    <PitchHeader overlay />
 
     <main id="pitch-main">
       <section aria-labelledby="hero-title" className="pitch-hero">
@@ -63,7 +63,7 @@ export default function PitchPage() {
           <h1 id="hero-title">Every delivery.<br /><span>A smarter way forward.</span></h1>
           <p className="pitch-hero-description">Plan safer routes, keep deliveries moving and stay in control.</p>
           <div className="pitch-hero-actions">
-            <a href="/" className="pitch-hero-primary">Explore FleetOps <ArrowRight size={18} aria-hidden="true" /></a>
+            <a href="/demo" className="pitch-hero-primary">Explore FleetOps <ArrowRight size={18} aria-hidden="true" /></a>
             <a href="#how-it-works" className="pitch-hero-secondary">See how it works <ArrowRight size={17} aria-hidden="true" /></a>
           </div>
         </RouteNetwork>

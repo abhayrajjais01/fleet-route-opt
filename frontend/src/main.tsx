@@ -16,13 +16,20 @@ window.addEventListener('vite:preloadError', event => {
   window.location.reload()
 })
 
-// The public pitch never mounts App, restores a session or requests fleet data.
-// Keep the existing app and its remote font stylesheet off this public path.
-const isPitchPage = window.location.pathname === '/pitch'
-const { default: Page } = isPitchPage
-  ? await import('./components/pitch/PitchPage')
-  : await import('./App')
-if (!isPitchPage) await import('./app-fonts.css')
+// Site map:
+//   /        public product page        /demo   "Explore demo" form, then opens the demo at /app
+//   /login   sign in                    /app    the workspace (App keeps the address on /login or /app)
+// The public pages never mount App, restore a session or request fleet data, and skip its remote font stylesheet.
+// Any other address (including the old /pitch) shows the product page at /.
+const path = window.location.pathname.replace(/\/+$/, '') || '/'
+const isApp = path === '/login' || path === '/app'
+if (!isApp && path !== '/' && path !== '/demo') window.history.replaceState(null, '', `/${window.location.hash}`)
+const { default: Page } = isApp
+  ? await import('./App')
+  : path === '/demo'
+    ? await import('./components/pitch/DemoRequestPage')
+    : await import('./components/pitch/PitchPage')
+if (isApp) await import('./app-fonts.css')
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -2,15 +2,7 @@
 // Sign in with an account (the workspace then shows only what that account's role may use), or explore the
 // whole platform in demo mode, where every profile can be switched to.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { DEMO_MODE_ENABLED, requestReset, SignInError, signIn, startDemo, type Session } from '../../lib/session'
-import type { UserRole } from '../../lib/types'
-
-const DEMO_PROFILES: { role: UserRole; title: string; sees: string; accent: string }[] = [
-  { role: 'ADMIN', title: 'Admin', sees: 'Everything, including users and the audit trail', accent: 'bg-red-600' },
-  { role: 'FLEET_MANAGER', title: 'Fleet manager', sees: 'Fleet assets, executive KPIs and reports', accent: 'bg-purple-600' },
-  { role: 'DISPATCHER', title: 'Dispatcher', sees: 'Orders, route planning, live tracking, copilot', accent: 'bg-blue-600' },
-  { role: 'DRIVER', title: 'Driver', sees: 'The mobile app: today’s stops and actions', accent: 'bg-emerald-600' },
-]
+import { DEMO_MODE_ENABLED, requestReset, SignInError, signIn, type Session } from '../../lib/session'
 
 const FEATURES = [
   ['Route planning', 'VRPTW optimisation with time windows, capacity and shift limits'],
@@ -84,7 +76,7 @@ export default function LoginPage({ onSession, notice }: { onSession: (s: Sessio
             <div className="leading-tight"><p className="font-bold">FleetOps</p><p className="text-[11px] text-slate-500">AI Route Optimizer</p></div>
           </div>
 
-          <a href="/pitch" className="mb-5 inline-block rounded text-sm font-medium text-violet-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700">About FleetOps</a>
+          <a href="/" className="mb-5 inline-block rounded text-sm font-medium text-violet-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700">About FleetOps</a>
           <h2 className="text-2xl font-bold tracking-tight">Sign in</h2>
           <p className="mt-1 text-sm text-slate-500">Use the account your administrator created for you.</p>
 
@@ -130,19 +122,14 @@ export default function LoginPage({ onSession, notice }: { onSession: (s: Sessio
               </div>
               <h3 id="demo-heading" className="mt-6 text-sm font-semibold text-slate-800">Explore in demo mode</h3>
               <p className="mt-0.5 text-sm text-slate-500">No account needed. Sample data, every feature, and you can switch between all four profiles at any time.</p>
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {DEMO_PROFILES.map(p => (
-                  <button key={p.role} type="button" onClick={() => onSession(startDemo(p.role))} disabled={busy}
-                    className="group text-left rounded-xl bg-white p-3 ring-1 ring-slate-200 hover:ring-violet-400 hover:shadow-sm transition disabled:opacity-60">
-                    <span className="flex items-center gap-2">
-                      <span aria-hidden className={`h-2 w-2 rounded-full ${p.accent}`} />
-                      <span className="text-sm font-semibold text-slate-800">{p.title}</span>
-                      <span aria-hidden className="ml-auto text-slate-300 group-hover:text-violet-500">→</span>
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500">{p.sees}</span>
-                  </button>
-                ))}
-              </div>
+              <a href="/demo" aria-disabled={busy || undefined}
+                className="group mt-3 flex items-center justify-between rounded-xl bg-white p-3 ring-1 ring-slate-200 transition hover:shadow-sm hover:ring-violet-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700">
+                <span>
+                  <span className="block text-sm font-semibold text-slate-800">Explore the demo</span>
+                  <span className="mt-1 block text-xs text-slate-500">Tell us a little about you, then pick what to explore first.</span>
+                </span>
+                <span aria-hidden className="text-slate-300 group-hover:text-violet-500">→</span>
+              </a>
             </section>
           )}
         </div>
