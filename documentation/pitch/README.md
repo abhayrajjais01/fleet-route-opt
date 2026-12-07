@@ -54,10 +54,19 @@ This is a scenario comparison, not observed customer savings.
 
 ## Page behavior
 
-Only the exact pathname `/pitch` selects `PitchPage` before `App` is imported or mounted.
-All other paths continue to mount `App` and use its existing authentication/session logic.
-The existing Google Fonts import is moved into `src/app-fonts.css`, loaded only for other
-paths. The pitch reuses the DM Sans font stack with local system fallbacks and makes no
+Site map (December 2026, `frontend/src/main.tsx`):
+
+| Path | Page |
+| --- | --- |
+| `/` | This product page (`PitchPage`); the old `/pitch` and any unknown path redirect here |
+| `/demo` | "Explore demo" form (`DemoRequestPage`): name, email, phone, optional company, the areas they're interested in (optional, any number), consent. Saved through `POST /api/v1/demo-requests`, then the demo opens at `/app`: as that profile when every ticked area belongs to one profile, otherwise as the admin |
+| `/login` | Sign in (`App` while signed out) |
+| `/app` | The workspace (`App` while signed in or in demo mode) |
+
+The public pages never import or mount `App`. Demo requests are listed under Governance → Demo requests
+for real administrator accounts only; the shared demo accounts (published password) are refused by the
+server and do not see the section. The existing Google Fonts import is moved into `src/app-fonts.css`,
+loaded only for `/login` and `/app`. The pitch reuses the DM Sans font stack with local system fallbacks and makes no
 external font, analytics or tracker requests. No dependencies were added.
 
 The page sets its document title and restores the prior title on unmount. Navigation and
@@ -177,7 +186,7 @@ normally for the visible map, with attribution; there is no bulk download or pre
 - Plan / Check / Run / Report buttons reveal inputs, outputs and the operator's decision.
 - Product screens open in a native dialog with Escape/backdrop dismissal and restored focus.
 - The comparison switches between the measured baseline and plan without inventing projections.
-- Navbar and footer preserve ordinary links; only exact `/pitch` bypasses authentication.
+- Navbar and footer use ordinary links; only `/login` and `/app` load the authenticated application.
 
 The latest review covers 375, 768 and 1440 px widths, map tile loading, route focus controls,
 Pause/Play/Replay, completion, scrolling, public access and the existing login path. The

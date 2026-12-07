@@ -19,6 +19,8 @@ import { downloadFile } from './lib/download'
 import { PLACES } from './lib/places'
 import { outsideReason } from './lib/serviceArea'
 import { fleetApi, type Extras, type NewUser, type Roster } from './lib/fleetApi'
+import { clearDemoStart, peekDemoStart } from './lib/demoRequest'
+import DemoRequestsSection from './components/leads/DemoRequestsSection'
 import type { UserRole, VehicleType, VehicleStatus, DriverStatus, LicenseType, ShipmentStatus, ShipmentPriority, AuditAction, AdminSection, Vehicle, Driver, Hub, Shipment, User, AuditEntry } from './lib/types'
 
 // Week 15 (Track B): sections load on first visit, so the first screen ships without the maps, charts and planners.
@@ -1457,10 +1459,16 @@ const ALL_NAV: { id: AdminSection; label: string; group: 'Operations' | 'Assets 
   { id: 'executive', label: 'Executive KPIs', group: 'Governance', path: 'M3 3v18h18M7 15l4-4 3 3 5-6', roles: ['ADMIN', 'FLEET_MANAGER'] },
   { id: 'reports', label: 'Reports', group: 'Governance', path: 'M4 20V10M10 20V4M16 20v-7M22 20H2', roles: ['ADMIN', 'FLEET_MANAGER'] },
   { id: 'audit', label: 'Audit Log', group: 'Governance', path: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2', roles: ['ADMIN', 'FLEET_MANAGER'] },
+  { id: 'demoRequests', label: 'Demo requests', group: 'Governance', path: 'M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z', roles: ['ADMIN'] },
   { id: 'users', label: 'Users', group: 'Governance', path: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', roles: ['ADMIN'] },
 ]
 
 // Where each role lands, and where it is sent back to if it reaches a section it may not use.
+// Demo mode signs in with the shared demo accounts, which may not read visitors' contact details: no Demo requests.
+function navFor(role: UserRole, isDemo: boolean) {
+  return ALL_NAV.filter(n => n.roles.includes(role) && !(isDemo && n.id === 'demoRequests'))
+}
+
 function homeSection(role: UserRole): AdminSection {
   return role === 'DRIVER' ? 'tracking' : (ALL_NAV.find(n => n.roles.includes(role))?.id ?? 'dashboard')
 }
@@ -1477,6 +1485,13 @@ export default function App() {
       setSession(activate(s))
     })
   }, [])
+
+  // The address follows the session: /login while signed out, /app in the workspace (see main.tsx).
+  useEffect(() => {
+    if (session === undefined) return
+    const want = session ? '/app' : '/login'
+    if (window.location.pathname !== want) window.history.replaceState(null, '', want)
+  }, [session])
 
   if (session === undefined) {
     return (
@@ -1503,10 +1518,12 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
   const initialRole: UserRole = session.mode === 'user' ? session.user.role : session.startRole
   // Signed in, the role is the account's and cannot be switched; demo mode can switch between every profile.
   const [activeRole, setActiveRole] = useState<UserRole>(initialRole)
-  const [section, setSection] = useState<AdminSection>(() => homeSection(initialRole))
+  // Demo mode opened from the "Explore demo" form starts at the area the visitor picked (lib/demoRequest.ts).
+  const [section, setSection] = useState<AdminSection>(() => (isDemo && peekDemoStart()) || homeSection(initialRole))
+  useEffect(() => { clearDemoStart() }, [])
   useEffect(() => {
-    if (!ALL_NAV.find(n => n.id === section)?.roles.includes(activeRole)) setSection(homeSection(activeRole))
-  }, [section, activeRole])
+    if (!navFor(activeRole, isDemo).some(n => n.id === section)) setSection(homeSection(activeRole))
+  }, [section, activeRole, isDemo])
   const [accountOpen, setAccountOpen] = useState(false)
   // Week 15 (Track B): below 1024 px the sidebar is an overlay drawer, closed by default and after each navigation.
   const narrowQuery = '(max-width: 1023px)'
@@ -1734,7 +1751,7 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
   const unassigned = shipments.filter(s => s.status === 'UNASSIGNED').length
 
   // Filter navigation items by active role
-  const filteredNav = ALL_NAV.filter(item => item.roles.includes(activeRole))
+  const filteredNav = navFor(activeRole, isDemo)
 
   const roleUserNames: Record<UserRole, { name: string; email: string; initials: string; badgeColor: string }> = {
     ADMIN: { name: 'Abhayraj Jaiswal', email: 'admin@fleetops.in', initials: 'AJ', badgeColor: 'bg-red-600 text-white' },
@@ -1750,7 +1767,7 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
     if (!isDemo) return
     setActiveRole(r)
     if (r === 'DRIVER') setSection('tracking')
-    else if (!ALL_NAV.find(n => n.id === section)?.roles.includes(r)) setSection(ALL_NAV.find(n => n.roles.includes(r))!.id)
+    else if (!navFor(r, isDemo).some(n => n.id === section)) setSection(navFor(r, isDemo)[0].id)
   }
 
   return (
@@ -1938,6 +1955,7 @@ function Workspace({ session, onSignOut, onSession }: { session: Session; onSign
           </div>
           {section === 'compliance' && <ComplianceInspector />}
           {section === 'audit' && <AuditSection entries={audit} authToken={authToken} canReport={activeRole === 'ADMIN' || activeRole === 'FLEET_MANAGER'} />}
+          {section === 'demoRequests' && <DemoRequestsSection authToken={authToken} />}
           {section === 'users' && <UsersSection fleet={fleetActions} users={users} setUsers={setUsers} drivers={drivers} setDrivers={setDrivers} hubs={hubs} addAudit={addAudit} />}
           </Suspense>
           </ErrorBoundary>

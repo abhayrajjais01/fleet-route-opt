@@ -8,7 +8,7 @@
 .pitch-heading { font-size: clamp(1.875rem, 3vw, 2.75rem); line-height: 1.15; font-weight: 700; letter-spacing: -.035em; }
 .pitch-hero { background: #071426; }
 .pitch-product-shadow { box-shadow: 0 24px 70px -28px rgb(30 64 175 / .25); }
-.pitch-delivery-demo { position: relative; isolation: isolate; overflow: hidden; width: 100%; height: calc(100svh - 4.5rem); min-height: 780px; max-height: 1100px; background: #071426; }
+.pitch-delivery-demo { position: relative; isolation: isolate; overflow: hidden; width: 100%; height: 100svh; min-height: 850px; max-height: 1100px; background: #071426; }
 .pitch-street-map { position: absolute; inset: 0; height: 100%; width: 100%; z-index: 0; font-family: inherit; background: #142337; }
 .pitch-street-map .fleet-basemap img.leaflet-tile { filter: saturate(.35) brightness(1.04) contrast(.95); }
 .pitch-street-map .leaflet-control-attribution { font-size: 10px; color: #cbd5e1; background: #0f1e32; padding: 4px 8px; }
@@ -17,7 +17,7 @@
 .pitch-street-map .pitch-place-label { border: 1px solid #475569; border-radius: 6px; background: #122237; color: #fff; padding: 3px 7px; font: 600 11px ui-sans-serif, system-ui, sans-serif; box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
 .pitch-street-map .pitch-place-label::before { border-bottom-color: #475569; }
 .pitch-map-scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgb(5 17 36 / .92), rgb(5 17 36 / .8) 28%, rgb(5 17 36 / .2) 57%, transparent 75%, rgb(5 17 36 / .55)); }
-.pitch-map-copy { position: relative; z-index: 2; width: min(100% - 2rem, 64rem); margin-inline: auto; padding-top: clamp(36px, 5svh, 64px); text-align: center; color: #fff; }
+.pitch-map-copy { position: relative; z-index: 2; width: min(100% - 2rem, 64rem); margin-inline: auto; padding-top: calc(4.5rem + clamp(36px, 5svh, 64px)); text-align: center; color: #fff; }
 .pitch-hero-eyebrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; color: #bfdbfe; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .pitch-map-copy h1 { font-size: clamp(2.5rem, 5.5vw, 5.5rem); font-weight: 700; line-height: 1.04; letter-spacing: -.045em; text-wrap: balance; }
 .pitch-map-copy h1 span { color: #93c5fd; }
@@ -57,8 +57,8 @@
   .pitch-playback { grid-column: 2; grid-row: 1; flex-direction: row; align-items: center; gap: 14px; }
 }
 @media (max-width: 639px) {
-  .pitch-delivery-demo { min-height: 850px; }
-  .pitch-map-copy { padding-top: 32px; }
+  .pitch-delivery-demo { min-height: 920px; }
+  .pitch-map-copy { padding-top: calc(4.5rem + 32px); }
   .pitch-hero-eyebrow { font-size: 10px; margin-bottom: 16px; }
   .pitch-hero-description { font-size: 15px; margin-top: 16px; }
   .pitch-hero-actions { gap: 8px; margin-top: 20px; }
