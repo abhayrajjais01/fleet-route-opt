@@ -27,7 +27,7 @@ Open http://localhost. The compose file seeds the demo network (`SEED_DEMO_DATA=
 |---|---|---|
 | `APP_ENV` | `development` | `production` (turns off demo-account seeding through the API) |
 | `DATABASE_URL` | SQLite file | `postgresql+psycopg2://user:pass@host:5432/fleet_opt` |
-| `SECRET_KEY` | development key | a long random value (`openssl rand -hex 32`); rotating it signs everyone out |
+| `SECRET_KEY` | development key | a long random value (`openssl rand -hex 32`); rotating it signs everyone out. Before rotating, check that no password hashes in the old format remain (section 7.1): those are salted with this key and would stop working |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 1440 | shorter if devices are shared |
 | `BACKEND_CORS_ORIGINS` | localhost + Vercel | only the origins that serve the frontend (not needed behind the bundled Nginx) |
 | `TRUST_PROXY_HEADERS` | `False` | `True` only behind the bundled Nginx (it sets `X-Real-IP`) |
@@ -100,6 +100,26 @@ Then set `OSRM_URL=http://<host>:5000`. Rebuild the data monthly to pick up new 
 4. Smoke test: sign in, open Route Planner, optimise sample orders, open Live Tracking.
 5. Roll back by redeploying the previous image tag. Migrations only add columns or tables, so the previous version
    keeps working against the newer schema; restore the backup only if data was damaged.
+   **Exception:** releases before December 2026 cannot read the current password hash format (section 7.1). Rolling
+   back past that release locks out every account that signed in, was created or changed its password since; an
+   admin then has to reset those passwords.
+
+### 7.1 Password hashes
+
+Passwords are stored as `pbkdf2_sha256$<iterations>$<salt>$<hash>`: PBKDF2-HMAC-SHA256, a random 16-byte salt per
+password and 600,000 iterations (`PASSWORD_ITERATIONS` in `backend/app/core/security.py`). Releases before
+December 2026 stored `pbkdf2_sha256$<hex>`, with one salt for every user taken from `SECRET_KEY` and 100,000
+iterations. Those hashes still verify, and each one is replaced in the new format the next time its owner signs in
+or changes their password. Raising `PASSWORD_ITERATIONS` later upgrades hashes the same way.
+
+Count the hashes still in the old format (the new format has three `$` separators):
+
+```sql
+SELECT count(*) FROM users WHERE hashed_password NOT LIKE 'pbkdf2_sha256$%$%$%';
+```
+
+Rotate `SECRET_KEY` only when this is `0`. Accounts whose owners never sign in keep the old format; an admin can
+issue them a temporary password from the Users page (it is stored in the new format) before the rotation.
 
 ## 8. Production checklist
 
