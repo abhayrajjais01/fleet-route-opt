@@ -40,6 +40,22 @@ class Settings(BaseSettings):
     GEOCODER_COUNTRIES: str = "in"
     GEOCODER_USER_AGENT: str = "FleetOps-RouteOptimizer/1.0 (+https://fleet-route-opt.vercel.app)"
 
+    # Outgoing email (SMTP). Any provider works: Resend, Brevo, Amazon SES, Zoho, or Gmail with an app password.
+    # Unset SMTP_HOST = no email is sent (the app still works; new demo requests wait in the admin list).
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_SECURITY: str = "starttls"          # "starttls" (port 587), "ssl" (port 465) or "none" (local test servers)
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""                      # e.g. "FleetOps <alerts@yourdomain.com>"; must be allowed by the provider
+    SMTP_TIMEOUT_S: float = 10.0
+    # Who is emailed when someone fills in the public "Explore demo" form. Empty = nobody.
+    DEMO_REQUEST_NOTIFY_TO: List[str] = []
+    # Demo requests older than this are deleted. The public privacy notice (/privacy) promises 12 months.
+    DEMO_REQUEST_RETENTION_DAYS: int = 365
+    # The public site, for links in emails.
+    PUBLIC_SITE_URL: str = "https://fleet-route-opt.vercel.app"
+
     # CORS Whitelist
     BACKEND_CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
@@ -63,6 +79,10 @@ class Settings(BaseSettings):
     # POST /auth/seed-demo-users creates accounts with a published password. Unset = on in development, off in
     # production (APP_ENV=production); set true/false to override.
     DEMO_ACCOUNTS_ENABLED: Optional[bool] = None
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.SMTP_HOST and self.SMTP_FROM)
 
     @property
     def demo_accounts_enabled(self) -> bool:
