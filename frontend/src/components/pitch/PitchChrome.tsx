@@ -87,6 +87,7 @@ export function PitchFooter() {
         <ul className="space-y-3 text-sm text-slate-300">
           <li><a href="/demo" className={`rounded hover:text-white ${focus}`}>Interactive demo</a></li>
           <li><a href="https://github.com/abhayrajjais01/fleet-route-opt" className={`inline-flex items-center gap-2 rounded hover:text-white ${focus}`}><GitBranch size={15} aria-hidden="true" /> Source on GitHub</a></li>
+          <li><a href="/privacy" className={`rounded hover:text-white ${focus}`}>Privacy notice</a></li>
         </ul>
       </nav>
     </div>
