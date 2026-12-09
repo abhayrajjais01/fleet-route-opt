@@ -26,6 +26,7 @@ regression `backend/tests/test_e2e_regression.py`.
 | 15 | High | **Passwords could not be changed or reset.** | Change password, forgot password, admin reset with a one-time temporary password. Temporary passwords must be replaced before anything else works; any change ends older sessions. | `test_passwords.py` |
 | 16 | High | **Dispatches lived in one browser.** A refresh lost them and dispatchers could overwrite each other. | Plans are saved in one transaction with conflict detection (`409`, including route order and departure time) and safety rules for every vehicle touched (driver, vehicle in service, hazmat). Editing the hazard class of a dispatched order, or departing on another truck, rechecks the whole load. | `test_dispatch_plan.py` |
 | 17 | High | **The Policy Agent's hazmat rule was wrong** (Class 3 with 8). | It uses the route planner's SOP-HZ-001 §5 rules. | `test_coload_rule_matches_the_sop_and_the_planner` |
+| 18 | High | **Password hashes shared one salt.** Every hash used `SECRET_KEY[:16]` as its salt and 100,000 PBKDF2 iterations, so equal passwords had equal hashes (one cracked hash exposed every account using it, and precomputed tables worked across the whole database), and rotating `SECRET_KEY` made every stored password unverifiable. | `pbkdf2_sha256$<iterations>$<salt>$<hash>`: a random 16-byte salt per password and 600,000 iterations (OWASP 2023 guidance for PBKDF2-HMAC-SHA256), constant-time comparison. Old-format hashes still verify and are re-hashed at the next sign-in or password change. An unknown email is checked against a dummy hash, so login time does not reveal which accounts exist. | `test_password_hashing.py` |
 
 ## Input sanitisation coverage
 
@@ -77,6 +78,11 @@ requests.
 - **Tokens live in browser memory** and last 24 hours; there is no revocation list. Shorter tokens with refresh,
   or server-side sessions, would allow logout-everywhere.
 - **`SECRET_KEY`** has a development default. Production deployments must set their own (the compose file reads
-  `SECRET_KEY` from the environment).
+  `SECRET_KEY` from the environment). Rotating it signs everyone out; it no longer affects passwords once no
+  old-format hashes remain (`DEPLOYMENT.md` section 7.1 has the query). Accounts that never sign in keep the old
+  format until an admin resets them.
+- **PBKDF2, not a memory-hard hash.** PBKDF2-HMAC-SHA256 at 600,000 iterations meets OWASP guidance and needs no
+  extra dependency, but GPUs attack it more cheaply than Argon2id or scrypt. The stored format names its algorithm
+  and cost, so a later move to Argon2id can upgrade hashes at sign-in the same way.
 - **Audit sequence check** cannot prove deletion on PostgreSQL (ids skip on rollbacks) and never detects in-place
   edits. Hash-chaining each entry to the previous one (serialised writes) would make both detectable.
