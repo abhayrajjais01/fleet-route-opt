@@ -5,6 +5,7 @@ The public site's "Explore demo" form stores one row per request: who asked, how
 the product they want to see (none, one or several). Only the fields the visitor typed are kept (no IP address or
 browser fingerprint).
 Rows are read by real administrators only; the shared demo accounts cannot list them (see api/v1/demo_requests.py).
+Rows are deleted after DEMO_REQUEST_RETENTION_DAYS (12 months by default), as the public privacy notice says.
 """
 
 import enum
@@ -22,6 +23,17 @@ class ExploreArea(str, enum.Enum):
     AI_AGENT = "AI_AGENT"        # AI Command / Optimization Agent
     DRIVER_APP = "DRIVER_APP"    # Mobile driver view
     REPORTS = "REPORTS"          # Reports and KPIs
+
+
+# The names the public form shows (frontend/src/lib/demoRequest.ts), for emails to the team.
+AREA_TITLES = {
+    ExploreArea.ROUTES: "Route planning",
+    ExploreArea.TRACKING: "Live tracking",
+    ExploreArea.COMPLIANCE: "Safety & compliance",
+    ExploreArea.AI_AGENT: "AI dispatch agent",
+    ExploreArea.DRIVER_APP: "Driver app",
+    ExploreArea.REPORTS: "Reports & KPIs",
+}
 
 
 class DemoRequest(Base, TimestampMixin):

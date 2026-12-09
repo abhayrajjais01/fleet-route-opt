@@ -39,9 +39,14 @@ Open http://localhost. The compose file seeds the demo network (`SEED_DEMO_DATA=
 | `ANTHROPIC_API_KEY` | unset | optional: enables the Claude planner for the Optimization Agent |
 | `SEED_DEMO_DATA` | `false` | `false` (`true` on a demo deployment; `reset` for one deploy to start the demo over) |
 | `WEB_CONCURRENCY` | 2 | about 2 × CPU cores |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | unset (no email) | any SMTP provider (Resend, Brevo, Amazon SES, Zoho, Gmail app password); `SMTP_FROM` on a domain the provider has verified |
+| `DEMO_REQUEST_NOTIFY_TO` | `[]` | JSON list of who is emailed for each new "Explore demo" request, e.g. `["you@yourdomain.com"]` |
+| `DEMO_REQUEST_RETENTION_DAYS` | 365 | keep in step with the privacy notice at `/privacy`, which says 12 months |
+| `PUBLIC_SITE_URL` | Vercel URL | the public site's address, used for links in emails |
 
-Frontend build arguments: `VITE_API_URL` (empty behind Nginx, else the API origin) and `VITE_DEMO_MODE`
-(`false` hides demo mode on the login page).
+Frontend build arguments: `VITE_API_URL` (empty behind Nginx, else the API origin), `VITE_DEMO_MODE`
+(`false` hides demo mode on the login page) and `VITE_CONTACT_EMAIL` (the address the privacy notice gives for
+questions and deletion requests; without it the notice asks people to reply to any FleetOps email).
 
 ## 4. Database
 
@@ -128,3 +133,5 @@ issue them a temporary password from the Users page (it is stored in the new for
 - [ ] Own OSRM server (or `ROAD_ROUTING=estimate` if road routing is not wanted)
 - [ ] HTTPS in front of Nginx; `TRUST_PROXY_HEADERS=True` only there
 - [ ] At least one admin account created, demo accounts absent
+- [ ] Email: `SMTP_*` and `DEMO_REQUEST_NOTIFY_TO` set; submit the `/demo` form once and check the alert arrives
+- [ ] `VITE_CONTACT_EMAIL` set, and `/privacy` read through: it must match what the deployment really does

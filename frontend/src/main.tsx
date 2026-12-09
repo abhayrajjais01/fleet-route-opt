@@ -19,16 +19,20 @@ window.addEventListener('vite:preloadError', event => {
 // Site map:
 //   /        public product page        /demo   "Explore demo" form, then opens the demo at /app
 //   /login   sign in                    /app    the workspace (App keeps the address on /login or /app)
+//   /privacy privacy notice
 // The public pages never mount App, restore a session or request fleet data, and skip its remote font stylesheet.
 // Any other address (including the old /pitch) shows the product page at /.
 const path = window.location.pathname.replace(/\/+$/, '') || '/'
 const isApp = path === '/login' || path === '/app'
-if (!isApp && path !== '/' && path !== '/demo') window.history.replaceState(null, '', `/${window.location.hash}`)
+const PUBLIC_PAGES = ['/', '/demo', '/privacy']
+if (!isApp && !PUBLIC_PAGES.includes(path)) window.history.replaceState(null, '', `/${window.location.hash}`)
 const { default: Page } = isApp
   ? await import('./App')
   : path === '/demo'
     ? await import('./components/pitch/DemoRequestPage')
-    : await import('./components/pitch/PitchPage')
+    : path === '/privacy'
+      ? await import('./components/pitch/PrivacyPage')
+      : await import('./components/pitch/PitchPage')
 if (isApp) await import('./app-fonts.css')
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
