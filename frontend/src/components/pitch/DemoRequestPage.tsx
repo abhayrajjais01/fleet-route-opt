@@ -101,7 +101,7 @@ export default function DemoRequestPage() {
           {['A working day of sample orders, trucks and drivers', 'Every feature, from planning to proof of delivery', 'Switch between admin, manager, dispatcher and driver views'].map(text =>
             <li key={text} className="flex gap-3"><span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700"><Check size={15} aria-hidden="true" /></span>{text}</li>)}
         </ul>
-        <p className="mt-8 max-w-md text-sm leading-relaxed text-slate-500">We use these details only to follow up about your demo. Demo data is shared sample data; please don’t enter real customer information inside the demo.</p>
+        <p className="mt-8 max-w-md text-sm leading-relaxed text-slate-500">We use these details only to follow up about your demo, and delete them after 12 months. Demo data is shared sample data; please don’t enter real customer information inside the demo.</p>
       </section>
 
       <section aria-label="Demo request form" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
@@ -162,7 +162,7 @@ export default function DemoRequestPage() {
             <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-700">
               <input id="demo-consent" type="checkbox" checked={form.consent} onChange={e => set('consent', e.target.checked)}
                 aria-invalid={!!errors.consent} aria-describedby={describedBy('consent')} className="mt-0.5 size-4.5 shrink-0 rounded border-slate-300 accent-blue-600" />
-              <span>I agree that the FleetOps team may contact me about this demo.</span>
+              <span>I agree that the FleetOps team may contact me about this demo. See our <a href="/privacy" target="_blank" rel="noopener" className={`rounded font-medium text-blue-700 underline underline-offset-2 hover:text-blue-800 ${focus}`}>privacy notice<span className="sr-only"> (opens in a new tab)</span></a>.</span>
             </label>
             {errors.consent && <p id="demo-consent-error" className="mt-1.5 pl-7.5 text-sm text-red-700">{errors.consent}</p>}
           </div>

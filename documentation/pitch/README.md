@@ -59,7 +59,8 @@ Site map (December 2026, `frontend/src/main.tsx`):
 | Path | Page |
 | --- | --- |
 | `/` | This product page (`PitchPage`); the old `/pitch` and any unknown path redirect here |
-| `/demo` | "Explore demo" form (`DemoRequestPage`): name, email, phone, optional company, the areas they're interested in (optional, any number), consent. Saved through `POST /api/v1/demo-requests`, then the demo opens at `/app`: as that profile when every ticked area belongs to one profile, otherwise as the admin |
+| `/demo` | "Explore demo" form (`DemoRequestPage`): name, email, phone, optional company, the areas they're interested in (optional, any number), consent. Saved through `POST /api/v1/demo-requests`, which emails the team (`DEMO_REQUEST_NOTIFY_TO`, reply goes to the visitor) and deletes requests older than 12 months; then the demo opens at `/app`: as that profile when every ticked area belongs to one profile, otherwise as the admin |
+| `/privacy` | Privacy notice (`PrivacyPage`). Linked from the form's consent line and the footer. Keep it true of the code: it states what the form stores, who is emailed, the 12-month retention and which outside services load |
 | `/login` | Sign in (`App` while signed out) |
 | `/app` | The workspace (`App` while signed in or in demo mode) |
 
