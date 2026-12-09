@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     hash_password,
-    verify_password,
+    verify_user_password,
     get_current_user,
     get_optional_user,
     get_signed_in_user,
@@ -90,7 +90,8 @@ def register(user_in: UserCreate, db: Session = Depends(get_db), caller: Optiona
 )
 def login(credentials: LoginRequest, db: Session = Depends(get_db)) -> Any:
     user = db.query(User).filter(func.lower(User.email) == credentials.email.strip().lower()).first()
-    if not user or not verify_password(credentials.password, user.hashed_password):
+    # Also upgrades an outdated password hash, and costs the same time whether or not the account exists.
+    if not verify_user_password(user, credentials.password, db):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -145,7 +146,7 @@ def refresh_token(current_user: User = Depends(get_current_user)) -> Any:
 )
 def change_password(body: ChangePasswordRequest, db: Session = Depends(get_db), user: User = Depends(get_signed_in_user)) -> Any:
     # 400, not 401: the session itself is fine, and clients treat 401 as "signed out".
-    if not verify_password(body.current_password, user.hashed_password):
+    if not verify_user_password(user, body.current_password, db):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Your current password is not correct.")
     if body.new_password == body.current_password:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a password you are not already using.")
