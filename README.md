@@ -259,7 +259,7 @@ docker compose up --build
 ```
 Open **[http://localhost:8080](http://localhost:8080)**. Starts `postgres:16-alpine`, the backend and the frontend
 (Nginx serving the React build and proxying `/api` and `/docs` to FastAPI, so the browser uses one origin). The
-backend is also published on `127.0.0.1:8000` for API clients. The entrypoint waits for the database, creates tables, runs migrations and seeds the demo data. The optional Claude planner for the optimization agent turns on only when `ANTHROPIC_API_KEY` is set and the `anthropic` package is installed; otherwise the deterministic planner is used.
+backend is also published on `127.0.0.1:8000` for API clients. The entrypoint waits for the database and applies the schema migrations (Alembic); the app then seeds the demo data. The optional Claude planner for the optimization agent turns on only when `ANTHROPIC_API_KEY` is set and the `anthropic` package is installed; otherwise the deterministic planner is used.
 
 ---
 
