@@ -36,7 +36,8 @@ import app.models  # noqa: F401  (registers every model)
 import app.models.base as model_base
 import app.services.transit_fsm as transit_module
 from app.core.config import settings
-from app.core.database import Base, SessionLocal, engine as default_engine
+from app.core.database import SessionLocal, engine as default_engine
+from app.core.migrations import reset_database, upgrade_database
 from app.core.logging import logger
 from app.core.security import hash_password
 from app.models.audit import AuditAction, AuditLog
@@ -218,8 +219,9 @@ def seed(reset: bool = False, session_factory: Callable[[], Session] = SessionLo
     """Adds whatever is missing. Returns True when the working day was played (first run)."""
     if reset:
         logger.info("Resetting the demo database (dropping every table)...")
-        Base.metadata.drop_all(bind=bind)
-    Base.metadata.create_all(bind=bind)
+        reset_database(bind)
+    else:
+        upgrade_database(bind)
     db = session_factory()
     try:
         day = story_day(now)

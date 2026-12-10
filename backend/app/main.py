@@ -2,7 +2,7 @@
 main.py - Primary Application Entrypoint for FastAPI Backend
 
 This file initializes the FastAPI application instance, configures CORS middleware for frontend communication,
-manages startup/shutdown lifespans (database connection checks and ORM table creation), and mounts API routers.
+manages startup/shutdown lifespans (database connection check and schema migrations), and mounts API routers.
 """
 
 from contextlib import asynccontextmanager
@@ -16,7 +16,8 @@ from app.core.http_security import (
     default_buckets,
 )
 from app.core.logging import logger
-from app.core.database import Base, engine, check_database_connection, apply_database_migrations
+from app.core.database import check_database_connection
+from app.core.migrations import upgrade_database
 from app.api.v1.router import api_router
 
 
@@ -27,17 +28,13 @@ async def lifespan(app: FastAPI):
     and shutdown logic when the server process terminates.
     """
     logger.info(f"Initializing {settings.APP_NAME} [{settings.APP_ENV}]...")
-    try:
-        # Step 1: Verify database connection status and dialect (SQLite vs PostgreSQL)
-        db_status = check_database_connection()
-        logger.info(f"Database dialect: {db_status['dialect']}, status: {db_status['status']}")
-        
-        # Step 2: Auto-create ORM database tables defined in app/models/ if they do not exist
-        Base.metadata.create_all(bind=engine)
-        apply_database_migrations()
-        logger.info("Database schemas verified & synchronized.")
-    except Exception as e:
-        logger.error(f"Database startup initialization error: {e}", exc_info=True)
+    # Step 1: Report the database dialect and reachability.
+    db_status = check_database_connection()
+    logger.info(f"Database dialect: {db_status['dialect']}, status: {db_status['status']}")
+
+    # Step 2: Apply pending schema migrations (backend/migrations). A failure stops start-up: serving requests
+    # against a schema the code does not expect would fail them one by one instead of once, loudly.
+    upgrade_database()
 
     # Step 3: Demo deployments seed themselves (SEED_DEMO_DATA), however the server was started.
     try:

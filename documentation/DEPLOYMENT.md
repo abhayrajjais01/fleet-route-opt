@@ -8,7 +8,7 @@ How to deploy, configure, seed and operate the FleetOps backend and frontend. Fo
 | Service | Image / command | Port | Notes |
 |---|---|---|---|
 | `db` | PostgreSQL 16 | 5432 | Any PostgreSQL 13+ works. SQLite (`sqlite:///./fleet_opt.db`) is for local development only. |
-| `backend` | `backend/Dockerfile` (multi-stage, non-root) → uvicorn | 8000 | Waits for the database, creates tables, applies migrations, optionally seeds demo data. |
+| `backend` | `backend/Dockerfile` (multi-stage, non-root) → uvicorn | 8000 | Waits for the database, applies the Alembic migrations, optionally seeds demo data. |
 | `frontend` | `frontend/Dockerfile` → Nginx | 80 | Serves the built app and proxies `/api` to the backend (same origin, no CORS needed). |
 | OSRM (optional) | `ghcr.io/project-osrm/osrm-backend` | 5000 | Road routing. Without it the API uses the public demo server or the offline estimate. |
 
@@ -50,7 +50,24 @@ questions and deletion requests; without it the notice asks people to reply to a
 
 ## 4. Database
 
-- **Tables and migrations** are applied by `scripts/docker_entrypoint.py` on every start (idempotent).
+- **Schema migrations** (Alembic, `backend/migrations/`) are applied on every start, however the server is started
+  (the Docker entrypoint, plain `uvicorn`, or the demo seeder), so the schema always matches the code. With several
+  workers or instances, a PostgreSQL advisory lock lets one migrate while the others wait. A failed migration stops
+  start-up rather than serving requests against the wrong schema. The first revision, `0001_baseline`, also adopts
+  databases made before Alembic (by `create_all()`): it adds what they lack and keeps every row.
+- **Changing a model** means adding a migration in the same pull request:
+  ```bash
+  cd backend && source venv/bin/activate                 # alembic is installed in the backend's virtualenv
+  alembic revision --autogenerate -m "add vehicle vin"   # drafts migrations/versions/<date>_<id>_add_vehicle_vin.py
+  # read and fix the draft by hand: autogenerate misses renames and data changes
+  alembic upgrade head                                   # apply locally; `alembic current` shows the revision
+  ```
+  `tests/test_migrations.py` fails if the migrations and the models disagree. CI runs it on SQLite and PostgreSQL;
+  locally, set `MIGRATION_TEST_POSTGRES_URL` to an empty throwaway PostgreSQL database to include PostgreSQL.
+- **Migrations only add** (tables, nullable columns, columns with a server default, enum values), so the previous
+  release keeps working against the newer schema and can be redeployed. Removing or renaming something takes two
+  releases: stop using it, then drop it once nothing older is deployed. To review the SQL before it runs on a
+  production database: `alembic upgrade head --sql`.
 - **Demo data**: the Mumbai – Navi Mumbai – Pune network (3 hubs, 6 vehicles, 7 drivers with linked logins, 14
   orders, the demo accounts) and one played-out working day: the morning plan approved, three trucks out, five
   deliveries with signature or code, one failed delivery to redispatch, an afternoon truck planned, and orders still
@@ -103,8 +120,9 @@ Then set `OSRM_URL=http://<host>:5000`. Rebuild the data monthly to pick up new 
 2. Back up the database (section 4).
 3. Deploy the new images (`docker compose pull && docker compose up -d`, or the platform's deploy).
 4. Smoke test: sign in, open Route Planner, optimise sample orders, open Live Tracking.
-5. Roll back by redeploying the previous image tag. Migrations only add columns or tables, so the previous version
-   keeps working against the newer schema; restore the backup only if data was damaged.
+5. Roll back by redeploying the previous image tag. Migrations only add (section 4), so the previous version keeps
+   working against the newer schema; on start-up it logs that the database is newer and leaves it as it is. Restore
+   the backup only if data was damaged.
    **Exception:** releases before December 2026 cannot read the current password hash format (section 7.1). Rolling
    back past that release locks out every account that signed in, was created or changed its password since; an
    admin then has to reset those passwords.

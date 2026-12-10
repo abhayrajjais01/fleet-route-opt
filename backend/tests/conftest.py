@@ -1,11 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.models  # Register all models with Base.metadata
+import app.main
 from app.main import app as fastapi_app
+from app.core.migrations import upgrade_database
 from app.core.database import Base, get_db
 from app.core.http_security import rate_limiter
 from app.core.config import settings
@@ -21,6 +23,10 @@ engine = create_engine(
     poolclass=StaticPool,
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# Tests that start the app (`with TestClient(app)`) run its start-up migrations against the test database,
+# never the developer's DATABASE_URL.
+app.main.upgrade_database = lambda: upgrade_database(engine)
 
 
 def override_get_db():
@@ -38,6 +44,8 @@ def setup_database():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
 
 @pytest.fixture

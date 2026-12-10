@@ -2,7 +2,7 @@
 docker_entrypoint.py - Container start-up for the backend image (Week 16).
 
 1. Waits for the database to accept connections (PostgreSQL starts slower than the API container).
-2. Creates/migrates the schema (same idempotent steps the app runs on startup).
+2. Applies the Alembic migrations (the app also checks at start-up; by then there is nothing left to do).
 3. (Demo data is seeded by the app at start-up when SEED_DEMO_DATA is set.)
 4. Execs uvicorn on $PORT, so signals go straight to the server.
 """
@@ -11,9 +11,9 @@ import os
 import sys
 import time
 
-from app.core.database import Base, apply_database_migrations, check_database_connection, engine
+from app.core.database import check_database_connection
 from app.core.logging import logger
-import app.models  # noqa: F401  (registers every table with Base.metadata)
+from app.core.migrations import upgrade_database
 
 
 def wait_for_database(timeout_s: int = 60) -> None:
@@ -31,8 +31,7 @@ def wait_for_database(timeout_s: int = 60) -> None:
 
 def main() -> None:
     wait_for_database(int(os.environ.get("DB_WAIT_SECONDS", "60")))
-    Base.metadata.create_all(bind=engine)
-    apply_database_migrations()
+    upgrade_database()
     # Demo data (SEED_DEMO_DATA) is seeded by the app itself at start-up, so it also works without this image.
     port = os.environ.get("PORT", "8000")
     workers = os.environ.get("WEB_CONCURRENCY", "2")
