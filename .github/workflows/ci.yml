@@ -22,6 +22,19 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      # Throwaway database for tests/test_migrations.py: the migrations are checked on PostgreSQL, as deployed.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fleet
+          POSTGRES_PASSWORD: fleet
+          POSTGRES_DB: migtest
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fleet -d migtest" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MIGRATION_TEST_POSTGRES_URL: postgresql+psycopg2://fleet:fleet@localhost:5432/migtest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
